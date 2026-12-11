@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "definitions": [
+    {
+      "id": "renault-zoe-ph1",
+      "name": "Renault Zoe (phase 1: 22 kWh ZE20 and 41 kWh ZE40 batteries)",
+      "make": "Renault",
+      "models": ["Zoe"],
+      "years": { "from": 2012, "to": 2019 },
+      "protocol": "can11_500",
+      "status": "not_hardware_verified",
+      "provenance": {
+        "kind": "community_research",
+        "source": "CanZE (The CanZE Team): app/src/main/assets/ZOE/_Ecus.csv, _Fields.csv and LBC_Fields.csv; read the same way as CanZE (bits counted from the first byte of the answer, value = (raw - offset) x resolution)",
+        "license": "GPL-3.0-or-later",
+        "url": "https://github.com/fesch/CanZE/tree/e9554a6081187b034ff79d032e2eaeb94c1206b1/app/src/main/assets/ZOE"
+      },
+      "ecus": [
+        { "id": "LBC", "name": "Lithium Battery Controller", "tx": "79B", "rx": "7BB" },
+        { "id": "EVC", "name": "Electric Vehicle Controller", "tx": "7E4", "rx": "7EC" }
+      ],
+      "fields": [
+        { "key": "soh", "name": "State of Health (SOH)", "ecu": "EVC", "request": "223206", "start_bit": 24, "end_bit": 31, "resolution": 1, "offset": 0, "unit": "%", "source": "_Fields.csv: State Of Health (SOH) HV battery" },
+        { "key": "soh_lbc", "name": "State of Health, battery controller's average", "ecu": "LBC", "request": "2161", "start_bit": 72, "end_bit": 79, "resolution": 0.5, "offset": 0, "unit": "%", "source": "LBC_Fields.csv: 21_61_#10_Battery State of Health (average)" },
+        { "key": "soc", "name": "State of charge (real)", "ecu": "LBC", "request": "2103", "start_bit": 192, "end_bit": 207, "resolution": 0.01, "offset": 0, "unit": "%", "source": "_Fields.csv: Real State of Charge" },
+        { "key": "temp_avg", "name": "Average battery temperature", "ecu": "LBC", "request": "2104", "start_bit": 600, "end_bit": 607, "resolution": 1, "offset": 40, "unit": "°C", "source": "_Fields.csv: 21_04_#76_Average_Battery_Temperature" },
+        { "key": "battery_km", "name": "Battery mileage", "ecu": "LBC", "request": "2161", "start_bit": 96, "end_bit": 119, "resolution": 1, "offset": 0, "unit": "km", "source": "_Fields.csv: Battery mileage in km" },
+        { "key": "battery_kwh", "name": "Energy through the battery since new", "ecu": "LBC", "request": "2161", "start_bit": 120, "end_bit": 151, "resolution": 1, "offset": 0, "unit": "kWh", "source": "_Fields.csv: kWh from beginning of Battery life" },
+        { "key": "full_charges", "name": "Full charges", "ecu": "LBC", "request": "2166", "start_bit": 48, "end_bit": 63, "resolution": 1, "offset": 0, "unit": "", "source": "_Fields.csv: Full Charge counter" },
+        { "key": "partial_charges", "name": "Partial charges", "ecu": "LBC", "request": "2166", "start_bit": 64, "end_bit": 79, "resolution": 1, "offset": 0, "unit": "", "source": "_Fields.csv: Partial Charge counter" }
+      ],
+      "cells": {
+        "ecu": "LBC",
+        "bits": 16,
+        "resolution": 0.001,
+        "unit": "V",
+        "groups": [
+          { "request": "2141", "first_cell": 1, "count": 62, "start_bit": 16 },
+          { "request": "2142", "first_cell": 63, "count": 34, "start_bit": 16 }
+        ],
+        "source": "_Fields.csv: Cell 01 V … Cell 96 V"
+      },
+      "temperatures": {
+        "ecu": "LBC",
+        "request": "2104",
+        "count": 12,
+        "start_bit": 32,
+        "step_bits": 24,
+        "bits": 8,
+        "resolution": 1,
+        "offset": 40,
+        "unit": "°C",
+        "source": "_Fields.csv: Cell 1 Temperature … Cell 12 Temperature (one sensor per module)"
+      }
+    }
+  ]
+}

@@ -8,6 +8,7 @@
 //! [`SimControl`] changes the vehicle while connected: engine on/off and faults
 //! (timeouts, disconnects, malformed and cut-off answers, low voltage, wrong VIN…).
 
+mod ev;
 mod j1939;
 pub mod kline;
 pub mod profiles;
@@ -84,6 +85,10 @@ struct State {
     j1939_plain_header: bool,
     /// `AT MP` without a count: monitoring until any character arrives.
     monitoring: bool,
+    /// `AT SH`: request id (None = 7DF, the OBD functional address).
+    header: Option<u32>,
+    /// `AT CRA`: only answers from this id are shown.
+    receive_filter: Option<u32>,
 }
 
 /// Change the simulated vehicle while the app is connected to it.
@@ -229,6 +234,8 @@ impl State {
             requests: 0,
             j1939_plain_header: false,
             monitoring: false,
+            header: None,
+            receive_filter: None,
         }
     }
 
@@ -254,6 +261,8 @@ impl State {
         self.protocol_choice = None;
         self.connected = false;
         self.j1939_plain_header = false;
+        self.header = None;
+        self.receive_filter = None;
     }
 
     fn ok(&self) -> Option<Vec<String>> {
@@ -358,6 +367,34 @@ impl State {
                         }
                     }
                 }
+                sh if sh.starts_with("SH") => match u32::from_str_radix(&sh[2..], 16) {
+                    Ok(h) if sh.len() == 5 => {
+                        self.header = (h != 0x7DF).then_some(h);
+                        self.ok()
+                    }
+                    _ => Some(vec!["?".into()]),
+                },
+                "CRA" => {
+                    self.receive_filter = None;
+                    self.ok()
+                }
+                cra if cra.starts_with("CRA") => match u32::from_str_radix(&cra[3..], 16) {
+                    Ok(id) => {
+                        self.receive_filter = Some(id);
+                        self.ok()
+                    }
+                    Err(_) => Some(vec!["?".into()]),
+                },
+                fc if fc.starts_with("FCSH")
+                    || fc.starts_with("FCSD")
+                    || fc.starts_with("FCSM") =>
+                {
+                    if clone {
+                        Some(vec!["?".into()])
+                    } else {
+                        self.ok()
+                    }
+                }
                 sp if sp.starts_with("SP") => {
                     let n = sp.trim_start_matches("SP").trim_start_matches('A');
                     match u8::from_str_radix(n, 16) {
@@ -447,6 +484,26 @@ impl State {
                 "BUS ERROR".into()
             });
             return Some(prefix);
+        }
+        let t = self.started.elapsed().as_secs_f64();
+        // Addressed to one control unit (AT SH): only the electric battery sim answers.
+        if let Some(tx) = self.header {
+            let mut lines = prefix;
+            let answers = match &self.vehicle.profile.ev {
+                Some(b) if proto.is_can() => ev::answer(b, tx, req, t),
+                _ => vec![],
+            };
+            let mut any = false;
+            for (rx, msg) in answers {
+                if self.receive_filter.map(|f| f == rx).unwrap_or(true) {
+                    any = true;
+                    lines.extend(self.format(rx, &msg, proto));
+                }
+            }
+            if !any {
+                lines.push("NO DATA".into());
+            }
+            return Some(lines);
         }
         let t = self.started.elapsed().as_secs_f64();
         let ecus = self.vehicle.profile.ecus.clone();

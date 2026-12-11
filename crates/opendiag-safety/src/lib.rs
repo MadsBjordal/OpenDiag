@@ -76,6 +76,8 @@ pub fn classify(payload: &[u8]) -> Classification {
         0x11 => c(AdvancedService, "UDS: ECU reset", false),
         0x14 => c(Maintenance, "UDS: clear diagnostic information", false),
         0x19 => c(ReadOnly, "UDS: read DTC information", true),
+        // KWP2000 (ISO 14230-3); not defined in UDS, where ECUs refuse it.
+        0x21 if payload.len() == 2 => c(ReadOnly, "KWP2000: read data by local identifier", true),
         0x22 => c(ReadOnly, "UDS: read data by identifier", true),
         0x23 => c(HighRisk, "UDS: read memory by address", false),
         0x24 => c(ReadOnly, "UDS: read scaling data", true),
@@ -381,6 +383,7 @@ mod tests {
             &[0x0A],
             &[0x22, 0xF1, 0x90],
             &[0x19, 0x02, 0xFF],
+            &[0x21, 0x41],
         ] {
             assert!(may_send(p, None).is_ok(), "{p:?}");
         }

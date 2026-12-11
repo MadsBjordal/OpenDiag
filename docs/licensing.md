@@ -74,3 +74,12 @@ The import keeps only generic titles in SAE J2012 generic ranges and
 manufacturer titles that read as definitions for named makes (see the script
 for the rules and what was left out). Manufacturer-specific meanings are shown
 as "community dataset, not verified".
+
+## Third-party data: EV battery definitions
+
+`crates/opendiag-knowledge/data/ev-battery.json` takes the request IDs, bit
+positions and scales for the Renault Zoe phase 1 from
+[CanZE](https://github.com/fesch/CanZE) (commit
+`e9554a6081187b034ff79d032e2eaeb94c1206b1`, files named in the JSON), licensed
+GPL-3.0-or-later, the same licence as OpenDiag. Credit to the CanZE authors;
+the app shows the source on the page.

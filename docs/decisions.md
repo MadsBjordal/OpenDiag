@@ -102,3 +102,21 @@ once per connection; each refresh then asks one request per cylinder. Read only
 (service 06 is in the safety policy's read-only list). Status: implemented,
 not hardware-verified; the simulated car misfires on the cylinder named in its
 P030x code.
+
+## EV battery readings from community definitions (2026-12-11)
+
+The EV battery page reads the Renault Zoe phase 1 battery controller (LBC,
+7BB/79B) and EV controller (EVC, 7EC/7E4) with the definitions published by
+the CanZE project (GPL-3.0-or-later, the same licence as OpenDiag; pinned to
+commit e9554a6, file names and URL in `crates/opendiag-knowledge/data/ev-battery.json`).
+Only read services are used: KWP2000 service 21 with a one-byte local
+identifier (added to the safety policy's read-only list) and UDS 22. No
+diagnostic session is opened. Reaching one module needs the adapter to set
+header, receive filter and flow control (ATSH/ATCRA/ATFCSH/ATFCSD/ATFCSM),
+done by the new `Driver::request_to`, which goes through `may_send` like every
+other request and puts the adapter back to normal OBD addressing afterwards.
+Adapters that refuse those commands get a clear "this adapter cannot" message.
+The definitions are data, so other cars can be added the same way, each with
+its source. Status: implemented, not hardware-verified (both Zoe batteries
+available to the owner for testing); the simulator profile "sim-zoe" has one
+weak cell.

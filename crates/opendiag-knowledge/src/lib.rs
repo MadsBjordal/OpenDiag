@@ -9,6 +9,7 @@
 //! touching code. Every entry carries its source; causes are always presented
 //! as possibilities, never as conclusions.
 
+pub mod ev;
 pub mod guided;
 
 use opendiag_obd::dtc::{CodeOwnership, Dtc};

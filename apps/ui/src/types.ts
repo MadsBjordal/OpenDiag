@@ -418,6 +418,39 @@ export interface MisfireReport {
   at_ms: number;
 }
 
+// ── Electric car battery (manufacturer data) ─────────────────────────────────
+export interface EvValue {
+  key: string;
+  name: string;
+  value: number | null;
+  unit: string;
+}
+
+export interface EvCellStat {
+  cell: number;
+  volts: number;
+}
+
+export interface EvBatteryReport {
+  simulated: boolean;
+  definition: string;
+  definition_name: string;
+  status: string;
+  source_url: string;
+  supported: boolean;
+  reason: string | null;
+  values: EvValue[];
+  cells: (number | null)[];
+  lowest: EvCellStat | null;
+  highest: EvCellStat | null;
+  average: number | null;
+  spread_mv: number | null;
+  pack_volts: number | null;
+  temperatures: (number | null)[];
+  notes: string[];
+  at_ms: number;
+}
+
 // ── J1939 (trucks, buses, machines) ─────────────────────────────────────────
 
 export type LampState = 'off' | 'on' | 'error' | 'not_available';

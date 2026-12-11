@@ -52,6 +52,19 @@ pub struct VehicleProfile {
     /// Control units on a J1939 network (trucks, buses).
     #[serde(default)]
     pub j1939: Vec<SimJ1939Ecu>,
+    /// An electric car's battery controller (manufacturer requests, see `ev.rs`).
+    #[serde(default)]
+    pub ev: Option<SimEvBattery>,
+}
+
+/// A simulated Renault Zoe (phase 1) battery: 96 cells, 12 temperature sensors.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SimEvBattery {
+    pub soh: u8,
+    /// This cell sits lower than the others (cells counted from 1).
+    pub weak_cell: u16,
+    pub soc: f64,
+    pub km: u32,
 }
 
 /// A control unit on a simulated J1939 network.
@@ -75,7 +88,14 @@ const PETROL_PIDS: &[u8] = &[
 ];
 
 pub fn all() -> Vec<VehicleProfile> {
-    vec![car(), motorcycle(), multi_ecu(), legacy_car(), truck()]
+    vec![
+        car(),
+        motorcycle(),
+        multi_ecu(),
+        legacy_car(),
+        truck(),
+        zoe(),
+    ]
 }
 
 pub fn by_id(id: &str) -> Option<VehicleProfile> {
@@ -96,6 +116,7 @@ pub fn car() -> VehicleProfile {
         protocol: ObdProtocol::Can11_500,
         year: 2016,
         j1939: vec![],
+        ev: None,
         ecus: vec![SimEcu {
             address: 0x7E8,
             name: "Engine".into(),
@@ -123,6 +144,7 @@ pub fn motorcycle() -> VehicleProfile {
         protocol: ObdProtocol::Can11_500,
         year: 2021,
         j1939: vec![],
+        ev: None,
         ecus: vec![SimEcu {
             address: 0x7E8,
             name: "Engine".into(),
@@ -150,6 +172,7 @@ pub fn multi_ecu() -> VehicleProfile {
         protocol: ObdProtocol::Can11_500,
         year: 2019,
         j1939: vec![],
+        ev: None,
         ecus: vec![
             SimEcu {
                 address: 0x7E8,
@@ -208,6 +231,7 @@ pub fn legacy_car() -> VehicleProfile {
         protocol: ObdProtocol::Iso9141_2,
         year: 2003,
         j1939: vec![],
+        ev: None,
         ecus: vec![SimEcu {
             address: 0x10,
             name: "Engine".into(),
@@ -269,5 +293,39 @@ pub fn truck() -> VehicleProfile {
                 vin: None,
             },
         ],
+        ev: None,
+    }
+}
+
+pub fn zoe() -> VehicleProfile {
+    VehicleProfile {
+        id: "sim-zoe".into(),
+        name: "SIMULATED Renault Zoe (phase 1, 41 kWh)".into(),
+        description: "Electric car on CAN (11 bit, 500 kbaud) with a Renault battery controller: 96 cells, one of them (cell 37) lower than the rest, SOH 88 %. Answers almost no standard OBD-II requests, like a real electric car.".into(),
+        kind: VehicleKind::Car,
+        engine: Engine::Petrol,
+        protocol: ObdProtocol::Can11_500,
+        year: 2018,
+        j1939: vec![],
+        ev: Some(SimEvBattery {
+            soh: 88,
+            weak_cell: 37,
+            soc: 72.5,
+            km: 61_240,
+        }),
+        ecus: vec![SimEcu {
+            address: 0x7EC,
+            name: "Electric Vehicle Controller".into(),
+            pids: vec![0x0D, 0x46],
+            stored: vec![],
+            pending: vec![],
+            permanent: vec![],
+            freeze_dtc: None,
+            vin: None,
+            calid: None,
+            ecu_name: None,
+            monitors_available: 0,
+            monitors_incomplete: 0,
+        }],
     }
 }

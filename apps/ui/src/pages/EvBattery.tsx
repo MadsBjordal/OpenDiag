@@ -1,0 +1,238 @@
+import { useEffect, useState } from 'react';
+import { call, saveFile, textFile } from '../api';
+import { ErrorBox, SimBanner } from '../components';
+import { t } from '../i18n';
+import { useApp } from '../state';
+import type { EvBatteryReport } from '../types';
+
+const REFRESH_MS = 5000;
+const PER_ROW = 12;
+
+function fmt(v: number | null | undefined, digits = 0): string {
+  return v === null || v === undefined ? '–' : v.toFixed(digits);
+}
+
+/** A rough guide for a battery at rest, not a manufacturer limit. */
+function spreadVerdict(mv: number): [string, string] {
+  if (mv < 20) return ['ok', t('Well balanced')];
+  if (mv <= 50) return ['warn', t('Some imbalance')];
+  return ['bad', t('A cell or module sits apart from the rest: worth checking')];
+}
+
+export default function EvBattery() {
+  const { summary, go } = useApp();
+  const [defs, setDefs] = useState<[string, string][]>([]);
+  const [def, setDef] = useState('');
+  const [report, setReport] = useState<EvBatteryReport | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [watch, setWatch] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  useEffect(() => {
+    call<[string, string][]>('ev_definitions')
+      .then((d) => {
+        setDefs(d);
+        if (d.length) setDef(d[0][0]);
+      })
+      .catch(setError);
+  }, []);
+
+  const read = async () => {
+    setBusy(true);
+    try {
+      const r = await call<EvBatteryReport>('ev_battery', { definition: def });
+      setReport(r);
+      setError(null);
+      if (!r.supported) setWatch(false);
+    } catch (e) {
+      setError(e);
+      setWatch(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!watch) return;
+    let stop = false;
+    const loop = async () => {
+      while (!stop) {
+        const began = Date.now();
+        await read();
+        await new Promise((res) => setTimeout(res, Math.max(0, REFRESH_MS - (Date.now() - began))));
+      }
+    };
+    void loop();
+    return () => {
+      stop = true;
+    };
+  }, [watch]);
+
+  if (!summary?.vehicle_connected) {
+    return (
+      <>
+        <h1>{t('EV battery')}</h1>
+        <p>{t('Connect to the car first. The car must be switched on (ready or ignition on), not just unlocked.')}</p>
+        <button className="btn primary" onClick={() => go('connect')}>
+          {t('Connect to Vehicle')}
+        </button>
+      </>
+    );
+  }
+
+  const value = (key: string) => report?.values.find((v) => v.key === key) ?? null;
+  const avg = report?.average ?? null;
+  const rows: (number | null)[][] = [];
+  for (let i = 0; i < (report?.cells.length ?? 0); i += PER_ROW) rows.push(report!.cells.slice(i, i + PER_ROW));
+  const cellColour = (v: number | null, idx: number) => {
+    if (v === null || avg === null) return 'var(--surface-2)';
+    if (report?.lowest?.cell === idx + 1 && (report.spread_mv ?? 0) >= 20) return 'var(--bad-soft)';
+    const d = (v - avg) * 1000;
+    if (d <= -15) return 'var(--warn-soft)';
+    if (d >= 15) return 'var(--accent-soft)';
+    return 'var(--surface)';
+  };
+  const json = () => JSON.stringify(report, null, 2);
+  const tile = (label: string, val: string, sub?: string) => (
+    <div className="gauge">
+      <div className="small muted">{label}</div>
+      <div className="val">{val}</div>
+      {sub && <div className="small muted">{sub}</div>}
+    </div>
+  );
+
+  return (
+    <>
+      <h1>{t('Electric car battery')}</h1>
+      <SimBanner show={!!report?.simulated} />
+      <p>
+        {t(
+          "Reads the battery controller's own data: every cell's voltage, the module temperatures and the State of Health. Read only. For the most useful cell picture, let the car rest (not charging, not driving) for a while first.",
+        )}
+      </p>
+      <div className="row">
+        {defs.length > 1 ? (
+          <select value={def} onChange={(e) => setDef(e.target.value)}>
+            {defs.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span>
+            <b>{t('Car:')}</b> {defs[0]?.[1] ?? '…'}
+          </span>
+        )}
+      </div>
+      <div className="row" style={{ marginTop: 10 }}>
+        <button className="btn primary" disabled={busy || !def || watch} onClick={read}>
+          {busy && !watch ? t('Reading…') : t('Read battery')}
+        </button>
+        <button className="btn" disabled={!def} onClick={() => setWatch((w) => !w)}>
+          {watch ? t('Stop') : t('Keep reading every {s} seconds', { s: REFRESH_MS / 1000 })}
+        </button>
+        {report?.supported && (
+          <button className="btn ghost" onClick={() => saveFile(textFile('opendiag-ev-battery.json', json()))}>
+            {t('Save as JSON')}
+          </button>
+        )}
+      </div>
+      <ErrorBox error={error} />
+      {report && !report.supported && <div className="banner warn">{t(report.reason ?? 'The battery controller did not answer.')}</div>}
+
+      {report?.supported && (
+        <>
+          <div className="gauge-grid" style={{ marginTop: 14 }}>
+            {tile(t('State of Health'), `${fmt(value('soh')?.value)} %`, t('Battery controller: {v} %', { v: fmt(value('soh_lbc')?.value, 1) }))}
+            {tile(t('State of charge'), `${fmt(value('soc')?.value, 1)} %`)}
+            {tile(t('Pack voltage (sum of cells)'), `${fmt(report.pack_volts, 1)} V`)}
+            {report.spread_mv !== null &&
+              tile(
+                t('Difference between cells'),
+                `${fmt(report.spread_mv)} mV`,
+                `${t('Lowest: cell {c}, {v} V', { c: report.lowest?.cell ?? '?', v: fmt(report.lowest?.volts, 3) })} · ${t('Highest: cell {c}, {v} V', {
+                  c: report.highest?.cell ?? '?',
+                  v: fmt(report.highest?.volts, 3),
+                })}`,
+              )}
+          </div>
+          {report.spread_mv !== null && (
+            <div className={`banner ${spreadVerdict(report.spread_mv)[0]}`} style={{ marginTop: 12 }}>
+              {spreadVerdict(report.spread_mv)[1]} ({t('rough guide for a battery at rest: under 20 mV well balanced, over 50 mV worth a closer look')})
+            </div>
+          )}
+
+          <div className="card" style={{ marginTop: 14 }}>
+            <h2>{t('Cell voltages')}</h2>
+            <p className="small muted">
+              {t('In millivolts, cell 1 first. Yellow: 15 mV or more below the average; teal: 15 mV or more above; red: the lowest cell when cells differ by 20 mV or more.')}
+            </p>
+            <div className="table-wrap" data-no-drag-scroll>
+              <table className="mono small">
+                <tbody>
+                  {rows.map((row, r) => (
+                    <tr key={r}>
+                      <td className="muted">{r * PER_ROW + 1}</td>
+                      {row.map((v, i) => {
+                        const idx = r * PER_ROW + i;
+                        return (
+                          <td key={idx} title={t('Cell {n}', { n: idx + 1 })} style={{ background: cellColour(v, idx), textAlign: 'center', padding: '4px 6px' }}>
+                            {v === null ? '–' : Math.round(v * 1000)}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="grid two" style={{ marginTop: 14 }}>
+            <div className="card">
+              <h2>{t('Module temperatures')}</h2>
+              {report.temperatures.length === 0 ? (
+                <p className="muted">{t('Not read.')}</p>
+              ) : (
+                <div className="row">
+                  {report.temperatures.map((v, i) => (
+                    <span key={i} className="chip" title={t('Sensor {n}', { n: i + 1 })}>
+                      {i + 1}: {fmt(v)} °C
+                    </span>
+                  ))}
+                </div>
+              )}
+              <p className="small muted">{t('Average: {v} °C', { v: fmt(value('temp_avg')?.value) })}</p>
+            </div>
+            <div className="card">
+              <h2>{t('Battery history')}</h2>
+              <dl className="kv">
+                <dt>{t('Battery mileage')}</dt>
+                <dd>{fmt(value('battery_km')?.value)} km</dd>
+                <dt>{t('Energy through the battery since new')}</dt>
+                <dd>{fmt(value('battery_kwh')?.value)} kWh</dd>
+                <dt>{t('Full charges')}</dt>
+                <dd>{fmt(value('full_charges')?.value)}</dd>
+                <dt>{t('Partial charges')}</dt>
+                <dd>{fmt(value('partial_charges')?.value)}</dd>
+              </dl>
+            </div>
+          </div>
+
+          {report.notes.length > 0 && (
+            <ul className="small muted">
+              {report.notes.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          )}
+          <p className="small muted">
+            {t('Data definitions from the CanZE project (GPL-3.0-or-later): {url}', { url: report.source_url })}
+            {report.status === 'not_hardware_verified' && <> · {t('Not yet confirmed on a real car with OpenDiag.')}</>}
+          </p>
+        </>
+      )}
+    </>
+  );
+}

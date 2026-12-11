@@ -1,0 +1,247 @@
+//! Electric-vehicle battery data (cell voltages, temperatures, State of
+//! Health) read from the manufacturer's battery controller. Data only, with
+//! its source; the engine sends the requests through the safety policy.
+//!
+//! Bits are counted as CanZE counts them: from the first byte of the answer
+//! (the positive response byte included), most significant bit first, both
+//! ends inclusive; value = (raw − offset) × resolution. A field of five bits or
+//! more that is all ones means "not available".
+
+use serde::{Deserialize, Serialize};
+
+const BUNDLED: &str = include_str!("../data/ev-battery.json");
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvProvenance {
+    pub kind: String,
+    pub source: String,
+    pub license: String,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvYears {
+    pub from: u16,
+    pub to: Option<u16>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvEcu {
+    pub id: String,
+    pub name: String,
+    /// CAN id requests go to (11 bit, hex).
+    pub tx: String,
+    /// CAN id answers come from.
+    pub rx: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvField {
+    pub key: String,
+    pub name: String,
+    pub ecu: String,
+    /// Request bytes (hex), e.g. "2161".
+    pub request: String,
+    pub start_bit: u32,
+    pub end_bit: u32,
+    pub resolution: f64,
+    pub offset: i64,
+    pub unit: String,
+    /// Where in the source this field comes from.
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvCellGroup {
+    pub request: String,
+    pub first_cell: u16,
+    pub count: u16,
+    pub start_bit: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvCells {
+    pub ecu: String,
+    pub bits: u32,
+    pub resolution: f64,
+    pub unit: String,
+    pub groups: Vec<EvCellGroup>,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvTemperatures {
+    pub ecu: String,
+    pub request: String,
+    pub count: u16,
+    pub start_bit: u32,
+    pub step_bits: u32,
+    pub bits: u32,
+    pub resolution: f64,
+    pub offset: i64,
+    pub unit: String,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvBatteryDefinition {
+    pub id: String,
+    pub name: String,
+    pub make: String,
+    pub models: Vec<String>,
+    pub years: EvYears,
+    /// Only "can11_500" so far.
+    pub protocol: String,
+    pub status: String,
+    pub provenance: EvProvenance,
+    pub ecus: Vec<EvEcu>,
+    pub fields: Vec<EvField>,
+    pub cells: EvCells,
+    pub temperatures: EvTemperatures,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct File {
+    #[allow(dead_code)]
+    schema: u32,
+    definitions: Vec<EvBatteryDefinition>,
+}
+
+pub fn bundled() -> Vec<EvBatteryDefinition> {
+    serde_json::from_str::<File>(BUNDLED)
+        .expect("bundled ev-battery.json is valid (checked by tests)")
+        .definitions
+}
+
+impl EvBatteryDefinition {
+    pub fn ecu(&self, id: &str) -> Option<&EvEcu> {
+        self.ecus.iter().find(|e| e.id == id)
+    }
+
+    /// Every (ECU, request) this definition needs, each once, in a stable order.
+    pub fn requests(&self) -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = vec![];
+        let all = self
+            .fields
+            .iter()
+            .map(|f| (f.ecu.clone(), f.request.clone()))
+            .chain(
+                self.cells
+                    .groups
+                    .iter()
+                    .map(|g| (self.cells.ecu.clone(), g.request.clone())),
+            )
+            .chain([(
+                self.temperatures.ecu.clone(),
+                self.temperatures.request.clone(),
+            )]);
+        for r in all {
+            if !out.contains(&r) {
+                out.push(r);
+            }
+        }
+        out
+    }
+}
+
+/// The raw bits `start..=end` of an answer, or `None` when the answer is too
+/// short or the field (five bits or more) is all ones ("not available").
+pub fn raw_bits(data: &[u8], start: u32, end: u32) -> Option<u64> {
+    if end < start || end - start >= 64 || (end as usize) / 8 >= data.len() {
+        return None;
+    }
+    let mut v: u64 = 0;
+    for bit in start..=end {
+        let byte = data[(bit / 8) as usize];
+        let b = (byte >> (7 - bit % 8)) & 1;
+        v = (v << 1) | b as u64;
+    }
+    let width = end - start + 1;
+    if width >= 5 && v == (u64::MAX >> (64 - width)) {
+        return None;
+    }
+    Some(v)
+}
+
+pub fn scaled(data: &[u8], start: u32, end: u32, resolution: f64, offset: i64) -> Option<f64> {
+    // Rounded so 0.001 V steps print as 3.949, not 3.9490000000000003.
+    raw_bits(data, start, end)
+        .map(|raw| ((raw as i64 - offset) as f64 * resolution * 1e6).round() / 1e6)
+}
+
+/// Hex text to bytes ("2161" → [0x21, 0x61]).
+pub fn request_bytes(hex: &str) -> Option<Vec<u8>> {
+    if !hex.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).ok())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bundled_definitions_are_consistent() {
+        let defs = bundled();
+        assert!(!defs.is_empty());
+        for d in &defs {
+            assert_eq!(d.protocol, "can11_500");
+            assert!(d.provenance.url.starts_with("https://"));
+            assert!(!d.provenance.license.is_empty());
+            let mut keys = std::collections::HashSet::new();
+            for f in &d.fields {
+                assert!(keys.insert(&f.key), "duplicate key {}", f.key);
+                assert!(d.ecu(&f.ecu).is_some(), "{}: unknown ECU", f.key);
+                assert!(f.end_bit >= f.start_bit && f.end_bit - f.start_bit < 64);
+                assert!(!f.source.is_empty());
+            }
+            for (ecu, req) in d.requests() {
+                assert!(d.ecu(&ecu).is_some());
+                let bytes = request_bytes(&req).expect("hex request");
+                // Read services only: KWP2000 21 (local id) or UDS 22 (data id).
+                assert!(
+                    (bytes[0] == 0x21 && bytes.len() == 2)
+                        || (bytes[0] == 0x22 && bytes.len() == 3),
+                    "{req} is not a read request"
+                );
+            }
+            for e in &d.ecus {
+                let tx = u32::from_str_radix(&e.tx, 16).unwrap();
+                let rx = u32::from_str_radix(&e.rx, 16).unwrap();
+                assert!(tx <= 0x7FF && rx <= 0x7FF);
+            }
+            let cells: u16 = d.cells.groups.iter().map(|g| g.count).sum();
+            assert_eq!(cells, 96, "{}: Zoe phase 1 has 96 cells in series", d.id);
+        }
+    }
+
+    #[test]
+    fn bits_are_read_like_canze() {
+        // 61 41, then cell 1 = 0x0F 0xA0 = 4000 → 4.000 V
+        let ans = [0x61, 0x41, 0x0F, 0xA0, 0x0F, 0x9F];
+        assert_eq!(scaled(&ans, 16, 31, 0.001, 0), Some(4.0));
+        assert_eq!(scaled(&ans, 32, 47, 0.001, 0), Some(3.999));
+        // Temperature byte 0x3C = 60, offset 40 → 20 °C.
+        assert_eq!(
+            scaled(&[0x61, 0x04, 0, 0, 0x3C], 32, 39, 1.0, 40),
+            Some(20.0)
+        );
+        // All ones = not available; past the end = nothing.
+        assert_eq!(raw_bits(&[0x61, 0x41, 0xFF, 0xFF], 16, 31), None);
+        assert_eq!(raw_bits(&[0x61, 0x41], 16, 31), None);
+        // Short fields may be all ones (flags).
+        assert_eq!(raw_bits(&[0xF0], 0, 3), Some(15));
+    }
+}

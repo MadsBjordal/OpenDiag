@@ -190,6 +190,11 @@ enum Cmd {
     J1939Scan,
     /// Misfire counts per cylinder (OBD service 06, CAN vehicles).
     Misfires,
+    /// Electric car battery (manufacturer data, read only).
+    EvBattery {
+        definition: String,
+    },
+    EvDefinitions,
     /// The anonymous data that sharing a saved report would send (nothing is sent).
     SharePreview {
         report_id: i64,
@@ -481,6 +486,10 @@ impl Api {
             Cmd::Summary => to(serde_json::to_value(self.engine().summary()?))?,
             Cmd::J1939Scan => to(serde_json::to_value(self.engine().j1939_scan()?))?,
             Cmd::Misfires => to(serde_json::to_value(self.engine().misfire_read()?))?,
+            Cmd::EvBattery { definition } => to(serde_json::to_value(
+                self.engine().ev_battery_read(&definition)?,
+            ))?,
+            Cmd::EvDefinitions => to(serde_json::to_value(opendiag_engine::ev_definitions()))?,
             Cmd::SharePreview {
                 report_id,
                 tests,

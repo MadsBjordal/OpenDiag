@@ -85,6 +85,21 @@ pub trait Driver: Send {
         payload: &[u8],
         auth: Option<&Authorization>,
     ) -> Result<Vec<EcuMessage>, DriverError>;
+    /// Sends one request to one control unit by its 11-bit CAN ids (e.g. a
+    /// manufacturer's battery controller: 79B → 7BB). Same safety rules as
+    /// [`Driver::request`]. Drivers that cannot address a unit refuse.
+    fn request_to(
+        &mut self,
+        tx: u32,
+        rx: u32,
+        payload: &[u8],
+        auth: Option<&Authorization>,
+    ) -> Result<Vec<EcuMessage>, DriverError> {
+        let _ = (tx, rx, payload, auth);
+        Err(DriverError::Unsupported(
+            "addressing a single control unit".into(),
+        ))
+    }
     fn log(&self) -> &[LogEntry];
     /// Failed requests in a row.
     fn consecutive_errors(&self) -> u32;

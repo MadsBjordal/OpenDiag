@@ -22,6 +22,7 @@ export type Page =
   | 'hwtest'
   | 'truck'
   | 'misfire'
+  | 'ev'
   | 'suggest';
 
 interface AppState {

@@ -64,6 +64,9 @@ pub struct Elm327 {
     pub redact_vin: bool,
     /// In J1939 mode (protocol A).
     j1939: bool,
+    /// Set by [`Elm327::request_to`]: (request id, answer id); `None` = the
+    /// OBD functional address 7DF.
+    target: Option<(u32, u32)>,
 }
 
 impl Elm327 {
@@ -85,6 +88,7 @@ impl Elm327 {
             consecutive_errors: 0,
             redact_vin: true,
             j1939: false,
+            target: None,
         };
         elm.note(format!("Opening {} ({:?})", info.name, info.kind));
         elm.initialise(info.simulated)?;
@@ -290,6 +294,69 @@ impl Elm327 {
         if self.protocol.is_none() {
             return Err(ElmError::Garbled("not connected to the vehicle yet".into()));
         }
+        if self.target.is_some() {
+            self.untarget()?;
+        }
+        self.send_request(payload)
+    }
+
+    /// Sends one request to one control unit (11-bit CAN ids): `AT SH` sets
+    /// the request id, `AT CRA` shows only that unit's answers and `AT FC SH`,
+    /// `AT FC SD 30 00 00`, `AT FC SM 1` make the adapter answer long replies
+    /// with flow control to that unit (ELM327 datasheet, "CAN flow control";
+    /// the same commands CanZE uses for the Renault Zoe).
+    pub fn request_to(
+        &mut self,
+        tx: u32,
+        rx: u32,
+        payload: &[u8],
+        auth: Option<&Authorization>,
+    ) -> Result<Vec<EcuMessage>, ElmError> {
+        opendiag_safety::may_send(payload, auth).map_err(ElmError::Blocked)?;
+        let eleven_bit = matches!(
+            self.protocol,
+            Some(ObdProtocol::Can11_500) | Some(ObdProtocol::Can11_250)
+        );
+        if !eleven_bit || tx > 0x7FF || rx > 0x7FF {
+            return Err(ElmError::Unsupported(
+                "addressing a control unit needs an 11-bit CAN connection".into(),
+            ));
+        }
+        if !self.headers {
+            return Err(ElmError::Unsupported(
+                "addressing a control unit needs message headers (ATH1)".into(),
+            ));
+        }
+        if self.target != Some((tx, rx)) {
+            let cmds = [
+                format!("ATSH{tx:03X}"),
+                format!("ATCRA{rx:03X}"),
+                format!("ATFCSH{tx:03X}"),
+                "ATFCSD300000".to_string(),
+                "ATFCSM1".to_string(),
+            ];
+            // Mark first, so a failure half-way is undone by the next OBD request.
+            self.target = Some((tx, rx));
+            for cmd in cmds {
+                if !self.adapter_ok(&cmd)? {
+                    let _ = self.untarget();
+                    return Err(ElmError::Unsupported(cmd));
+                }
+            }
+        }
+        self.send_request(payload)
+    }
+
+    /// Back to the OBD functional address after [`Elm327::request_to`].
+    fn untarget(&mut self) -> Result<(), ElmError> {
+        self.target = None;
+        for cmd in ["ATCRA", "ATFCSM0", "ATSH7DF"] {
+            self.adapter_ok(cmd)?;
+        }
+        Ok(())
+    }
+
+    fn send_request(&mut self, payload: &[u8]) -> Result<Vec<EcuMessage>, ElmError> {
         let text: String = payload.iter().map(|b| format!("{b:02X}")).collect();
         let result = self
             .exchange(&text, self.timeouts.request)
@@ -633,6 +700,15 @@ impl Driver for Elm327 {
         auth: Option<&Authorization>,
     ) -> Result<Vec<EcuMessage>, ElmError> {
         Elm327::request(self, payload, auth)
+    }
+    fn request_to(
+        &mut self,
+        tx: u32,
+        rx: u32,
+        payload: &[u8],
+        auth: Option<&Authorization>,
+    ) -> Result<Vec<EcuMessage>, ElmError> {
+        Elm327::request_to(self, tx, rx, payload, auth)
     }
     fn log(&self) -> &[LogEntry] {
         Elm327::log(self)

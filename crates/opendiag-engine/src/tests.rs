@@ -615,3 +615,55 @@ fn misfire_counts_not_reported() {
     assert!(!r.supported);
     assert!(r.reason.is_some());
 }
+
+#[test]
+fn ev_battery_of_the_simulated_zoe() {
+    let (mut e, _) = engine(profiles::zoe());
+    let r = e.ev_battery_read("renault-zoe-ph1").unwrap();
+    assert!(r.supported, "{:?} {:?}", r.reason, r.notes);
+    assert_eq!(r.cells.len(), 96);
+    assert!(r.cells.iter().all(|c| c.is_some()), "{:?}", r.notes);
+    assert_eq!(r.lowest.as_ref().unwrap().cell, 37);
+    assert!((r.lowest.as_ref().unwrap().volts - 3.861).abs() < 1e-9);
+    assert!(r.spread_mv.unwrap() >= 87.0);
+    assert!(r.pack_volts.unwrap() > 370.0 && r.pack_volts.unwrap() < 385.0);
+    assert_eq!(r.temperatures.len(), 12);
+    let v = |k: &str| r.values.iter().find(|x| x.key == k).unwrap().value;
+    assert_eq!(v("soh"), Some(88.0));
+    assert_eq!(v("soh_lbc"), Some(88.0));
+    assert_eq!(v("soc"), Some(72.5));
+    assert_eq!(v("battery_km"), Some(61_240.0));
+    assert_eq!(v("full_charges"), Some(312.0));
+    // Ordinary OBD requests afterwards go to the functional address again.
+    let s = e.live_read(&["speed".to_string()]).unwrap();
+    assert!(s[0].value.is_some(), "{:?}", s[0].error);
+}
+
+#[test]
+fn ev_battery_not_on_a_petrol_car() {
+    let (mut e, _) = engine(profiles::car());
+    let r = e.ev_battery_read("renault-zoe-ph1").unwrap();
+    assert!(!r.supported);
+    assert!(r.reason.unwrap().contains("No answer"));
+}
+
+#[test]
+fn ev_battery_not_over_k_line() {
+    let (mut e, _) = engine(profiles::legacy_car());
+    let r = e.ev_battery_read("renault-zoe-ph1").unwrap();
+    assert!(!r.supported);
+    assert!(r.reason.unwrap().contains("CAN"));
+}
+
+#[test]
+fn ev_battery_needs_a_capable_adapter() {
+    let mut s = SimSettings {
+        latency_ms: 0,
+        ..Default::default()
+    };
+    s.faults.clone_adapter = true;
+    let (mut e, _) = engine_with(profiles::zoe(), s);
+    let r = e.ev_battery_read("renault-zoe-ph1").unwrap();
+    assert!(!r.supported);
+    assert!(r.reason.unwrap().contains("adapter"));
+}

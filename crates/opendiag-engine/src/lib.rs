@@ -10,6 +10,7 @@
 
 pub mod catalog;
 mod clear;
+mod ev;
 mod j1939;
 mod misfire;
 pub mod pdf;
@@ -18,6 +19,7 @@ mod scan;
 pub mod share;
 
 pub use clear::{ClearPlan, ClearResult, EcuClearResult};
+pub use ev::{ev_definitions, EvBatteryReport, EvCellStat, EvValue};
 pub use j1939::{J1939Code, J1939Module, J1939Report};
 pub use misfire::{CylinderMisfire, MisfireReport};
 pub use scan::ScanProgress;
@@ -97,6 +99,22 @@ impl Conn {
             std::thread::sleep(MIN_REQUEST_GAP - since);
         }
         let r = self.drv.request(payload, None);
+        self.last_request = Instant::now();
+        r
+    }
+
+    /// Sends a read-only request to one control unit (11-bit CAN ids), spaced like [`Conn::req`].
+    pub fn req_to(
+        &mut self,
+        tx: u32,
+        rx: u32,
+        payload: &[u8],
+    ) -> std::result::Result<Vec<EcuMessage>, ElmError> {
+        let since = self.last_request.elapsed();
+        if since < MIN_REQUEST_GAP {
+            std::thread::sleep(MIN_REQUEST_GAP - since);
+        }
+        let r = self.drv.request_to(tx, rx, payload, None);
         self.last_request = Instant::now();
         r
     }
