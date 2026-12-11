@@ -9,6 +9,10 @@ Statuses such as "not hardware-verified" are explained in
 
 ## Unreleased
 
+Nothing yet.
+
+## Test build 13 (2026-12-11)
+
 ### Added
 - **EV battery** page for the Renault Zoe phase 1 (22 kWh and 41 kWh batteries): State of Health, state of charge, all 96 cell voltages with the lowest and highest cell, the difference between cells, module temperatures, and the battery's charge history. Read only. Needs an adapter that can talk to one module at a time (a good ELM327; most cheap clones cannot). Definitions from the open-source CanZE project. Not yet tried on a real car.
 
