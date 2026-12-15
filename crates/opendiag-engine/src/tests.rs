@@ -706,6 +706,17 @@ fn ev_battery_of_the_simulated_zoe_phase_2() {
 }
 
 #[test]
+fn ev_battery_reads_a_zoe_that_does_not_answer_obd() {
+    let (mut e, _) = engine(profiles::zoe_no_obd());
+    assert!(!e.summary().unwrap().vehicle_connected);
+    let r = e.ev_battery_read("auto").unwrap();
+    assert!(r.supported, "{:?} {:?}", r.reason, r.notes);
+    assert_eq!(r.definition, "renault-zoe-ph1");
+    assert!(r.cells.iter().all(|c| c.is_some()));
+    assert!(r.notes.iter().any(|n| n.contains("did not answer standard OBD-II")));
+}
+
+#[test]
 fn ev_battery_auto_finds_phase_1_on_a_29_bit_car() {
     let (mut e, _) = engine(profiles::zoe());
     let r = e.ev_battery_read("auto").unwrap();

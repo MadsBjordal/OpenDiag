@@ -177,7 +177,7 @@ export default function EvBattery() {
     };
   }, [watch]);
 
-  if (!summary?.vehicle_connected) {
+  if (!summary) {
     return (
       <>
         <h1>{t('EV battery')}</h1>
@@ -226,6 +226,13 @@ export default function EvBattery() {
     <>
       <h1>{t('Electric car battery')}</h1>
       <SimBanner show={!!report?.simulated} />
+      {!summary.vehicle_connected && (
+        <div className="banner warn">
+          {t(
+            'The car did not answer standard OBD-II. Many electric cars (such as the first Renault Zoe) do not; the battery is read directly. Make sure the car is switched on (ready), not just unlocked.',
+          )}
+        </div>
+      )}
       <p>
         {t(
           "Reads the battery controller's own data: every cell's voltage, the module temperatures and the State of Health. Read only. For the most useful cell picture, let the car rest (not charging, not driving) for a while first.",

@@ -484,7 +484,9 @@ impl State {
             } else {
                 prefix.push("SEARCHING...".to_string());
             }
-            if f.ignition_off || self.vehicle.profile.ecus.is_empty() {
+            // Nothing answers OBD-II, but a request addressed to one unit (AT SH)
+            // still reaches an electric car's battery controller.
+            if f.ignition_off || (self.vehicle.profile.ecus.is_empty() && self.header.is_none()) {
                 prefix.push("UNABLE TO CONNECT".into());
                 return Some(prefix);
             }

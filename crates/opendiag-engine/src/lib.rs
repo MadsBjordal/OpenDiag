@@ -865,6 +865,12 @@ impl Engine {
 
 /// The connection, if the vehicle answers. A free function so callers can still
 /// borrow the engine's other fields (store, library, policy) at the same time.
+/// The open adapter, whether or not the car answered OBD-II (for reads that
+/// address one control unit directly, such as an electric car's battery).
+pub(crate) fn adapter_of(conn: &mut Option<Conn>) -> Result<&mut Conn> {
+    conn.as_mut().ok_or(EngineError::NotConnected)
+}
+
 pub(crate) fn vehicle_of(conn: &mut Option<Conn>) -> Result<&mut Conn> {
     let c = conn.as_mut().ok_or(EngineError::NotConnected)?;
     if let Some(e) = &c.vehicle_error {

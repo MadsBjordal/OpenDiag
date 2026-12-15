@@ -333,6 +333,10 @@ impl Elm327 {
                 ObdProtocol::Can11_250
             }
             (Some(ObdProtocol::Can11_250 | ObdProtocol::Can29_250), true) => ObdProtocol::Can29_250,
+            // OBD never connected (many electric cars do not answer OBD-II at
+            // all): the battery units talk CAN at 500 kbaud.
+            (None, false) => ObdProtocol::Can11_500,
+            (None, true) => ObdProtocol::Can29_500,
             _ => {
                 return Err(ElmError::Unsupported(
                     "addressing a control unit needs a CAN connection".into(),

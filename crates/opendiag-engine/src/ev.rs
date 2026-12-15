@@ -3,7 +3,7 @@
 //! (`opendiag_knowledge::ev`). Read only: every request goes through the
 //! driver's safety check like any other.
 
-use crate::{vehicle_of, Engine, EngineError, Result};
+use crate::{adapter_of, Engine, EngineError, Result};
 use opendiag_core::ObdProtocol;
 use opendiag_driver::DriverError;
 use opendiag_knowledge::ev::{self, EvBatteryDefinition};
@@ -191,7 +191,7 @@ impl Engine {
         if definition != "auto" {
             return self.ev_battery_read_one(definition);
         }
-        let proto = vehicle_of(&mut self.conn)?.drv.protocol();
+        let proto = adapter_of(&mut self.conn)?.drv.protocol();
         let mut defs = ev::bundled();
         let native = |d: &EvBatteryDefinition| match proto {
             Some(ObdProtocol::Can29_500) => d.protocol == "can29_500",
@@ -242,7 +242,7 @@ impl Engine {
             .ok_or_else(|| {
                 EngineError::Invalid(format!("Unknown battery definition {definition}."))
             })?;
-        let c = vehicle_of(&mut self.conn)?;
+        let c = adapter_of(&mut self.conn)?;
         let mut r = EvBatteryReport {
             simulated: c.simulated(),
             definition: def.id.clone(),
@@ -268,9 +268,11 @@ impl Engine {
         // The battery units talk CAN at 500 kbaud; whether 11 or 29 bit, the
         // adapter switches for these requests if the car's OBD uses the other
         // identifier length, and switches back afterwards.
+        // No protocol = the car never answered OBD-II (common on electric
+        // cars): the battery units are tried directly at 500 kbaud.
         if !matches!(
             c.drv.protocol(),
-            Some(ObdProtocol::Can11_500 | ObdProtocol::Can29_500)
+            None | Some(ObdProtocol::Can11_500 | ObdProtocol::Can29_500)
         ) {
             r.reason = Some(format!(
                 "The car is connected over {}. {} answers on CAN at 500 kbaud only, so this is probably another car.",
@@ -280,6 +282,11 @@ impl Engine {
             return Ok(r);
         }
 
+        if c.drv.protocol().is_none() {
+            r.notes.push(
+                "The car did not answer standard OBD-II (many electric cars do not), so the battery units were addressed directly at 500 kbaud.".into(),
+            );
+        }
         // One request each; the answers are decoded below.
         let mut answers: BTreeMap<(String, String), Vec<u8>> = BTreeMap::new();
         let mut adapter_refused: Option<String> = None;

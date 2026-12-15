@@ -108,6 +108,7 @@ pub fn all() -> Vec<VehicleProfile> {
         truck(),
         zoe(),
         zoe2(),
+        zoe_no_obd(),
     ]
 }
 
@@ -343,6 +344,18 @@ pub fn zoe() -> VehicleProfile {
             monitors_incomplete: 0,
         }],
     }
+}
+
+/// A first-generation Zoe that does not answer OBD-II at all (like the real
+/// car): only the battery and vehicle controllers answer, on 11-bit CAN.
+pub fn zoe_no_obd() -> VehicleProfile {
+    let mut p = zoe();
+    p.id = "sim-zoe-no-obd".into();
+    p.name = "SIMULATED Renault Zoe (phase 1, no OBD-II)".into();
+    p.description = "First-generation Zoe that does not answer standard OBD-II (connecting says UNABLE TO CONNECT), but its phase 1 battery controller answers on 11-bit CAN at 500 kbaud.".into();
+    p.protocol = ObdProtocol::Can11_500;
+    p.ecus = vec![];
+    p
 }
 
 pub fn zoe2() -> VehicleProfile {

@@ -139,6 +139,12 @@ export default function Connect() {
                   🚛 {t('Try J1939')}
                 </button>
               </p>
+              <p className="small">
+                {t('Electric car? Many (such as the first Renault Zoe) do not answer OBD-II, but their battery can still be read.')}{' '}
+                <button className="btn small" onClick={() => go('ev')}>
+                  🔋 {t('Read the battery')}
+                </button>
+              </p>
             </>
           )}
         </div>
