@@ -726,3 +726,58 @@ fn ev_battery_auto_finds_phase_1_on_a_29_bit_car() {
     let s = e.live_read(&["speed".to_string()]).unwrap();
     assert!(s[0].value.is_some(), "{:?}", s[0].error);
 }
+
+#[test]
+fn renault_scan_opens_a_session_only_when_confirmed() {
+    let (mut e, _) = engine(profiles::zoe_no_obd());
+    assert_eq!(e.renault_detect().unwrap().as_deref(), Some("zoe-ph1"));
+    // Without the person's OK the body unit's codes stay closed.
+    let r = e.renault_scan_ecu("zoe-ph1", "UCH", false).unwrap();
+    assert!(r.answered);
+    assert!(!r.dtcs_read, "{r:?}");
+    // With it: session C0, one fault, one record that is not a fault.
+    let r = e.renault_scan_ecu("zoe-ph1", "UCH", true).unwrap();
+    assert!(r.simulated && r.dtcs_read, "{r:?}");
+    assert_eq!(r.dtcs.len(), 1);
+    let d = &r.dtcs[0];
+    assert_eq!(d.code, "9553-44");
+    assert_eq!(d.description.as_deref(), Some("APC/ line"));
+    assert!(d.active && d.confirmed && !d.warning_light);
+    assert_eq!(r.not_faults, 1);
+    assert!(r.identity.iter().any(|v| v.name == "PartNumber.LowerPart" && v.value == "SIMUL"), "{:?}", r.identity);
+    assert!(!r.session.is_empty());
+    // The session was closed again: codes are refused without a new OK.
+    assert!(!e.renault_scan_ecu("zoe-ph1", "UCH", false).unwrap().dtcs_read);
+}
+
+#[test]
+fn renault_scan_reads_identity_and_skips_missing_units() {
+    let (mut e, _) = engine(profiles::zoe_no_obd());
+    let r = e.renault_scan_ecu("zoe-ph1", "EVC", true).unwrap();
+    assert!(r.dtcs_read && r.dtcs.is_empty(), "{r:?}");
+    assert!(r.identity.iter().any(|v| v.value == "VF1AG000X66000001"), "{:?}", r.identity);
+    let r = e.renault_scan_ecu("zoe-ph1", "HVAC", true).unwrap();
+    assert!(!r.answered && r.dtcs.is_empty() && r.identity.is_empty());
+}
+
+#[test]
+fn renault_phase_2_uses_the_extended_session_and_reads_values() {
+    let (mut e, _) = engine(profiles::zoe2());
+    assert_eq!(e.renault_detect().unwrap().as_deref(), Some("zoe-ph2"));
+    let r = e.renault_scan_ecu("zoe-ph2", "EVC-HCM-VCM", true).unwrap();
+    assert!(r.dtcs_read, "{r:?}");
+    assert_eq!(r.dtcs[0].code, "0534-09");
+    assert_eq!(r.dtcs[0].description.as_deref(), Some("A/C Compressor"));
+    assert!(r.dtcs[0].confirmed && !r.dtcs[0].active);
+    assert!(r.identity.iter().any(|v| v.value == "VF1AG000X66000002"));
+    // Live values: the battery controller's odometer request is answered.
+    let fields = opendiag_engine_fields("zoe-ph2", "EVC-HCM-VCM");
+    assert!(fields.iter().any(|f| f.request == "222006"));
+    let v = e.renault_read("zoe-ph2", "EVC-HCM-VCM", &["222006".to_string()], true).unwrap();
+    assert!(!v.values.is_empty(), "{v:?}");
+    assert!(e.renault_read("zoe-ph2", "EVC-HCM-VCM", &["229999".to_string()], true).unwrap().values.is_empty());
+}
+
+fn opendiag_engine_fields(car: &str, ecu: &str) -> Vec<crate::RenaultFieldInfo> {
+    crate::renault_fields(car, ecu).unwrap()
+}

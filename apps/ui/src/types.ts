@@ -524,3 +524,76 @@ export interface J1939Report {
   vin: string | null;
   notes: string[];
 }
+
+// ── Renault whole-car diagnostics (CanZE definitions, read only) ────────────
+
+export interface RenaultEcuInfo {
+  id: string;
+  name: string;
+  values: number;
+  has_fault_codes: boolean;
+}
+
+export interface RenaultCarInfo {
+  id: string;
+  name: string;
+  status: string;
+  source_url: string;
+  ecus: RenaultEcuInfo[];
+}
+
+export interface RenaultFieldInfo {
+  name: string;
+  request: string;
+  unit: string;
+  ident: boolean;
+}
+
+export interface RenaultDtc {
+  code: string;
+  description: string | null;
+  failure: string | null;
+  active: boolean;
+  confirmed: boolean;
+  pending: boolean;
+  warning_light: boolean;
+  status: number;
+}
+
+export interface RenaultValue {
+  name: string;
+  value: string;
+  number: number | null;
+  request: string;
+}
+
+export interface RenaultEcuResult {
+  ecu: string;
+  name: string;
+  simulated: boolean;
+  answered: boolean;
+  session: string;
+  dtcs_read: boolean;
+  dtcs: RenaultDtc[];
+  not_faults: number;
+  identity: RenaultValue[];
+  notes: string[];
+}
+
+export interface RenaultReadResult {
+  ecu: string;
+  simulated: boolean;
+  session: string;
+  values: RenaultValue[];
+  unanswered: string[];
+  notes: string[];
+}
+
+/** A whole-car scan: every unit of one car. */
+export interface RenaultScan {
+  car: string;
+  car_name: string;
+  simulated: boolean;
+  at: string;
+  units: RenaultEcuResult[];
+}

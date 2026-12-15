@@ -195,6 +195,28 @@ enum Cmd {
         definition: String,
     },
     EvDefinitions,
+    /// Renault whole-car diagnostics (CanZE definitions, read only).
+    RenaultCars,
+    /// Which bundled Renault car answers (`None` = none).
+    RenaultDetect,
+    /// Fault codes and identification of one unit. `sessions`: the user
+    /// confirmed opening diagnostic sessions.
+    RenaultScanEcu {
+        car: String,
+        ecu: String,
+        sessions: bool,
+    },
+    RenaultFields {
+        car: String,
+        ecu: String,
+    },
+    /// Reads values of one unit (`requests` empty = all).
+    RenaultRead {
+        car: String,
+        ecu: String,
+        requests: Vec<String>,
+        sessions: bool,
+    },
     /// The anonymous data that sharing a saved report would send (nothing is sent).
     SharePreview {
         report_id: i64,
@@ -490,6 +512,22 @@ impl Api {
                 self.engine().ev_battery_read(&definition)?,
             ))?,
             Cmd::EvDefinitions => to(serde_json::to_value(opendiag_engine::ev_definitions()))?,
+            Cmd::RenaultCars => to(serde_json::to_value(opendiag_engine::renault_cars()))?,
+            Cmd::RenaultDetect => to(serde_json::to_value(self.engine().renault_detect()?))?,
+            Cmd::RenaultScanEcu { car, ecu, sessions } => to(serde_json::to_value(
+                self.engine().renault_scan_ecu(&car, &ecu, sessions)?,
+            ))?,
+            Cmd::RenaultFields { car, ecu } => {
+                to(serde_json::to_value(opendiag_engine::renault_fields(&car, &ecu)?))?
+            }
+            Cmd::RenaultRead {
+                car,
+                ecu,
+                requests,
+                sessions,
+            } => to(serde_json::to_value(
+                self.engine().renault_read(&car, &ecu, &requests, sessions)?,
+            ))?,
             Cmd::SharePreview {
                 report_id,
                 tests,

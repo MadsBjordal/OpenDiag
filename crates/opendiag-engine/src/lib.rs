@@ -13,12 +13,14 @@ mod clear;
 mod ev;
 mod j1939;
 mod misfire;
+mod renault;
 pub mod pdf;
 pub mod report;
 mod scan;
 pub mod share;
 
 pub use clear::{ClearPlan, ClearResult, EcuClearResult};
+pub use renault::{renault_cars, renault_fields, RenaultCarInfo, RenaultDtc, RenaultEcuInfo, RenaultEcuResult, RenaultFieldInfo, RenaultReadResult, RenaultValue};
 pub use ev::{ev_definitions, EvBatteryReport, EvCellStat, EvEnergyCheck, EvMileage, EvTextValue, EvValue};
 pub use j1939::{J1939Code, J1939Module, J1939Report};
 pub use misfire::{CylinderMisfire, MisfireReport};
@@ -115,6 +117,23 @@ impl Conn {
             std::thread::sleep(MIN_REQUEST_GAP - since);
         }
         let r = self.drv.request_to(tx, rx, payload, None);
+        self.last_request = Instant::now();
+        r
+    }
+
+    /// Like [`Conn::req_to`], for a request the safety policy authorized.
+    pub fn req_to_auth(
+        &mut self,
+        tx: u32,
+        rx: u32,
+        payload: &[u8],
+        auth: Option<&opendiag_safety::Authorization>,
+    ) -> std::result::Result<Vec<EcuMessage>, ElmError> {
+        let since = self.last_request.elapsed();
+        if since < MIN_REQUEST_GAP {
+            std::thread::sleep(MIN_REQUEST_GAP - since);
+        }
+        let r = self.drv.request_to(tx, rx, payload, auth);
         self.last_request = Instant::now();
         r
     }

@@ -23,6 +23,8 @@ export type Page =
   | 'truck'
   | 'misfire'
   | 'ev'
+  | 'renault'
+  | 'buy'
   | 'suggest';
 
 interface AppState {

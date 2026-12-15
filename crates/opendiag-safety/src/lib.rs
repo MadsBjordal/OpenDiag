@@ -67,6 +67,13 @@ pub fn classify(payload: &[u8]) -> Classification {
         ),
         0x09 => c(ReadOnly, "OBD: vehicle information", true),
         0x0A => c(ReadOnly, "OBD: permanent trouble codes", true),
+        // Renault's extended diagnostic session (KWP2000 "C0"): opens a unit for
+        // reading its data; changes nothing by itself.
+        0x10 if payload == [0x10, 0xC0] => c(
+            Maintenance,
+            "Renault: extended diagnostic session (10 C0)",
+            false,
+        ),
         0x10 => match payload.get(1).map(|b| b & 0x7F) {
             Some(0x01) => c(ReadOnly, "UDS: default session", true),
             Some(0x03) => c(Maintenance, "UDS: extended diagnostic session", false),
@@ -202,6 +209,17 @@ pub struct ClearContext {
     pub link_healthy: bool,
 }
 
+/// Opening a diagnostic session so a unit answers its read requests.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SessionContext {
+    /// The user confirmed opening sessions for this read.
+    pub user_confirmed: bool,
+}
+
+/// The only session requests [`PolicyEngine::authorize_session`] grants: the
+/// UDS extended session and Renault's extended session. Never programming.
+pub const READ_SESSIONS: [[u8; 2]; 2] = [[0x10, 0x03], [0x10, 0xC0]];
+
 /// Configuration changes (levels 2–4).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ConfigContext {
@@ -290,6 +308,35 @@ impl PolicyEngine {
             })
         } else {
             Err(d)
+        }
+    }
+
+    /// Authorizes one of [`READ_SESSIONS`] once the user confirmed. Only the
+    /// session request itself is covered; every request sent inside the session
+    /// is checked again on its own (reads pass, anything else is still refused).
+    pub fn authorize_session(
+        &self,
+        payload: &[u8],
+        ctx: &SessionContext,
+    ) -> Result<Authorization, Decision> {
+        let mut blockers = vec![];
+        if !READ_SESSIONS.iter().any(|s| s[..] == *payload) {
+            blockers.push("Only the extended diagnostic sessions used for reading can be opened.".to_string());
+        }
+        if !ctx.user_confirmed {
+            blockers.push("You have not confirmed opening diagnostic sessions.".into());
+        }
+        if blockers.is_empty() {
+            Ok(Authorization {
+                payload: payload.to_vec(),
+                level: RiskLevel::Maintenance,
+            })
+        } else {
+            Err(Decision {
+                allowed: false,
+                blockers,
+                warnings: vec![],
+            })
         }
     }
 
@@ -490,5 +537,28 @@ mod tests {
             ..ctx
         };
         assert!(p.authorize_config(&[0x2E, 0x01, 0x02, 0x01], &low).is_err());
+    }
+
+    #[test]
+    fn read_sessions_need_confirmation_and_nothing_else_is_granted() {
+        let p = PolicyEngine::new();
+        assert_eq!(classify(&[0x10, 0xC0]).level, RiskLevel::Maintenance);
+        assert!(may_send(&[0x10, 0xC0], None).is_err());
+        assert!(may_send(&[0x10, 0x03], None).is_err());
+        let no = SessionContext { user_confirmed: false };
+        let yes = SessionContext { user_confirmed: true };
+        assert!(p.authorize_session(&[0x10, 0xC0], &no).is_err());
+        let a = p.authorize_session(&[0x10, 0xC0], &yes).unwrap();
+        assert!(may_send(&[0x10, 0xC0], Some(&a)).is_ok());
+        // The authorization covers that request only.
+        assert!(may_send(&[0x10, 0x03], Some(&a)).is_err());
+        assert!(may_send(&[0x14, 0xFF, 0xFF, 0xFF], Some(&a)).is_err());
+        let b = p.authorize_session(&[0x10, 0x03], &yes).unwrap();
+        assert!(may_send(&[0x10, 0x03], Some(&b)).is_ok());
+        // Programming and other sessions are never granted.
+        assert!(p.authorize_session(&[0x10, 0x02], &yes).is_err());
+        assert!(p.authorize_session(&[0x10, 0x40], &yes).is_err());
+        assert!(p.authorize_session(&[0x27, 0x01], &yes).is_err());
+        assert_eq!(classify(&[0x10, 0x40]).level, RiskLevel::HighRisk);
     }
 }

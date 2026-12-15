@@ -19,6 +19,8 @@ import Simulator from './pages/Simulator';
 import Connectors from './pages/Connectors';
 import HardwareTest from './pages/HardwareTest';
 import EvBattery from './pages/EvBattery';
+import Renault from './pages/Renault';
+import BuyCheck from './pages/BuyCheck';
 import Misfire from './pages/Misfire';
 import Truck from './pages/Truck';
 import Suggest from './pages/Suggest';
@@ -33,7 +35,9 @@ const NAV: { page: Page; icon: string; label: string; mobile?: boolean; expert?:
   { page: 'codes', icon: '⚠', label: 'Fault Codes' },
   { page: 'live', icon: '📈', label: 'Live Data', mobile: true },
   { page: 'misfire', icon: '🔥', label: 'Misfires' },
+  { page: 'buy', icon: '🛒', label: 'Buying a car' },
   { page: 'ev', icon: '🔋', label: 'EV battery' },
+  { page: 'renault', icon: '🚙', label: 'Renault: whole car' },
   { page: 'truck', icon: '🚛', label: 'Trucks (J1939)' },
   { page: 'guided', icon: '🧭', label: 'Guided Diagnostics' },
   { page: 'config', icon: '⚙', label: 'Vehicle Settings' },
@@ -89,6 +93,8 @@ export default function App() {
     hwtest: <HardwareTest />,
     misfire: <Misfire />,
     ev: <EvBattery />,
+    renault: <Renault />,
+    buy: <BuyCheck />,
     truck: <Truck />,
     suggest: <Suggest />,
     menu: (

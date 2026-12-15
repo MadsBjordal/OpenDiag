@@ -11,6 +11,7 @@
 
 pub mod ev;
 pub mod guided;
+pub mod renault;
 
 use opendiag_obd::dtc::{CodeOwnership, Dtc};
 use serde::{Deserialize, Serialize};

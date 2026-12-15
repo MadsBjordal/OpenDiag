@@ -9,6 +9,7 @@
 //! (timeouts, disconnects, malformed and cut-off answers, low voltage, wrong VIN…).
 
 mod ev;
+mod renault;
 mod j1939;
 pub mod kline;
 pub mod profiles;
@@ -91,6 +92,8 @@ struct State {
     receive_filter: Option<u32>,
     /// AT CP: the top byte of a 29-bit header.
     priority: u32,
+    /// Simulated Renault units whose diagnostic session is open.
+    renault_sessions: Vec<u32>,
 }
 
 /// Change the simulated vehicle while the app is connected to it.
@@ -239,6 +242,7 @@ impl State {
             header: None,
             receive_filter: None,
             priority: 0x18,
+            renault_sessions: Vec::new(),
         }
     }
 
@@ -516,7 +520,13 @@ impl State {
                 .and_then(ObdProtocol::from_elm_number)
                 .unwrap_or(proto);
             let same_speed = matches!(proto, ObdProtocol::Can11_500 | ObdProtocol::Can29_500);
+            let renault = match &self.vehicle.profile.ev {
+                Some(b) if same_speed && b.phase == 2 && bus == ObdProtocol::Can29_500 => renault::answer(2, &mut self.renault_sessions, tx, req),
+                Some(b) if same_speed && b.phase != 2 && bus == ObdProtocol::Can11_500 => renault::answer(1, &mut self.renault_sessions, tx, req),
+                _ => None,
+            };
             let answers = match &self.vehicle.profile.ev {
+                _ if renault.is_some() => renault.unwrap_or_default(),
                 Some(b) if same_speed && b.phase == 2 && bus == ObdProtocol::Can29_500 => {
                     ev::answer_ph2(b, tx, req, t)
                 }

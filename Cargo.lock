@@ -2628,6 +2628,7 @@ dependencies = [
 name = "opendiag-knowledge"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "opendiag-obd",
  "serde",
  "serde_json",
