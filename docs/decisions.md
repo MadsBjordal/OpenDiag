@@ -169,3 +169,7 @@ note. `request_to` now also addresses 29-bit units (ATCP + ATSH 6 hex +
 ATCRA/ATFCSH 8 hex), switching 11↔29 bit at the same speed and back.
 The page's default is "auto": definitions addressed like the car's OBD are
 tried first, the first one whose battery controller answers is used.
+
+## 2026-12-15: No model year from European VINs
+
+A real Renault Zoe had a valid VIN check digit, yet position 10 gave 2006. A valid check digit is not proof the maker codes the year there, so VINs starting S to Z (Europe) never give a model year. Other non-North-American VINs still need a valid check digit.

@@ -9,7 +9,8 @@ Statuses such as "not hardware-verified" are explained in
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+- **Model year from the VIN** is no longer taken from European VINs (Renault, VW, Mercedes and others) even when the check digit is valid: a real Renault Zoe showed 2006. The report now says "not in the VIN".
 
 ## Test build 18 (2026-12-15)
 

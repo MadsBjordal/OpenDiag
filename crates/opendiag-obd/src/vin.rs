@@ -128,7 +128,9 @@ fn this_year() -> u16 {
 ///
 /// ISO 3779 makes the model year optional; North American rules (49 CFR 565)
 /// make it mandatory, together with the check digit. Many European makers
-/// (Renault, VW, Mercedes, ...) use position 10 for something else, so outside
+/// (Renault, VW, Mercedes, ...) use position 10 for something else, so European
+/// VINs (first character S to Z) never give a year, even with a valid check digit
+/// (a real Renault Zoe had one and position 10 said 2006). Elsewhere outside
 /// North America it is trusted only when the check digit is valid (a sign the
 /// maker follows the North American layout). Of the two years a code can mean,
 /// years more than one year ahead are dropped; for North American cars a
@@ -136,7 +138,8 @@ fn this_year() -> u16 {
 fn model_years_of(vin: &str, check_digit_ok: Option<bool>, now: u16) -> (Vec<u16>, Option<String>) {
     let c: Vec<char> = vin.chars().collect();
     let north_america = matches!(c[0], '1'..='5');
-    if !north_america && check_digit_ok != Some(true) {
+    let europe = matches!(c[0], 'S'..='Z');
+    if europe || (!north_america && check_digit_ok != Some(true)) {
         return (
             Vec::new(),
             Some(
@@ -281,6 +284,11 @@ mod tests {
         assert_eq!(r.check_digit_ok, Some(false));
         assert!(r.model_years.is_empty());
         assert!(r.model_year_note.is_some());
+        // European maker with a valid check digit: still no year (a real Zoe
+        // had one, and position 10 said 2006).
+        let (y, note) = model_years_of("VF1ZZZZZZ6Z000000", Some(true), 2026);
+        assert!(y.is_empty());
+        assert!(note.is_some());
         // Years more than one year ahead are dropped.
         let (y, note) = model_years_of("JHMZZZZZZ6Z000000", Some(true), 2026);
         assert_eq!(y, vec![2006]);
