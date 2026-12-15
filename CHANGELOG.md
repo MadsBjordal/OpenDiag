@@ -9,6 +9,10 @@ Statuses such as "not hardware-verified" are explained in
 
 ## Unreleased
 
+Nothing yet.
+
+## Test build 21 (2026-12-15)
+
 ### Added
 - **EV battery, Zoe phase 2: much more from the battery controller.** A new "Battery identity and age" card shows the battery's own identification numbers (they move with the battery, so they help tell whether it is the car's original), how long since the pack was first powered up, and the energy available now. A new "More from the battery controller" card lists internal resistance, State of Health by power, the power limits right now, current, real and min/max state of charge, min/max temperatures, cooling and board temperature, 12 V supply, regeneration energy, external charges and cell-balancing totals. All read only, from CanZE's definitions; not yet tried on a real car.
 
