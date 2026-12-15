@@ -9,6 +9,10 @@ Statuses such as "not hardware-verified" are explained in
 
 ## Unreleased
 
+Nothing yet.
+
+## Test build 18 (2026-12-15)
+
 ### Added
 - **EV battery: "Original battery?" on batteries without their own km** (such as the Zoe phase 2): compares the energy the battery has given since new with the car's odometer. Far too little energy for the km means the battery was most likely fitted later. The car's odometer is shown either way.
 
