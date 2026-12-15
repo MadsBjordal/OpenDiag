@@ -64,7 +64,11 @@ pub struct SimEvBattery {
     /// This cell sits lower than the others (cells counted from 1).
     pub weak_cell: u16,
     pub soc: f64,
+    /// The battery's own km counter.
     pub km: u32,
+    /// The car's odometer; more than `km` means the battery was fitted later.
+    #[serde(default)]
+    pub car_km: u32,
 }
 
 /// A control unit on a simulated J1939 network.
@@ -312,6 +316,7 @@ pub fn zoe() -> VehicleProfile {
             weak_cell: 37,
             soc: 72.5,
             km: 61_240,
+            car_km: 98_530,
         }),
         ecus: vec![SimEcu {
             address: 0x7EC,

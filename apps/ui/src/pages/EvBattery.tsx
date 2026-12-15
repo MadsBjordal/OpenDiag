@@ -3,7 +3,7 @@ import { call, saveFile, textFile } from '../api';
 import { ErrorBox, SimBanner } from '../components';
 import { t } from '../i18n';
 import { useApp } from '../state';
-import type { EvBatteryReport } from '../types';
+import type { EvBatteryReport, EvMileage } from '../types';
 
 const REFRESH_MS = 5000;
 const PER_ROW = 12;
@@ -17,6 +17,28 @@ function spreadVerdict(mv: number): [string, string] {
   if (mv < 20) return ['ok', t('Well balanced')];
   if (mv <= 50) return ['warn', t('Some imbalance')];
   return ['bad', t('A cell or module sits apart from the rest: worth checking')];
+}
+
+function km(v: number): string {
+  return `${Math.round(v).toLocaleString()} km`;
+}
+
+/** What the difference between the car's and the battery's km suggests. */
+function mileageVerdict(m: EvMileage): [string, string] {
+  if (m.verdict === 'match') return ['ok', t('The battery has driven as far as the car: most likely the battery the car was built with.')];
+  if (m.verdict === 'battery_fewer')
+    return [
+      'warn',
+      t('The battery has driven {d} fewer than the car: most likely it was fitted later (replaced or upgraded). If it was new then, that happened at about {d} on the odometer.', {
+        d: km(m.difference_km),
+      }),
+    ];
+  return [
+    'warn',
+    t('The battery has driven {d} more than the car: most likely it came from a car that had driven further, or the odometer or vehicle controller was replaced.', {
+      d: km(-m.difference_km),
+    }),
+  ];
 }
 
 export default function EvBattery() {
@@ -144,7 +166,13 @@ export default function EvBattery() {
       {report?.supported && (
         <>
           <div className="gauge-grid" style={{ marginTop: 14 }}>
-            {tile(t('State of Health'), `${fmt(value('soh')?.value)} %`, t('Battery controller: {v} %', { v: fmt(value('soh_lbc')?.value, 1) }))}
+            {tile(
+              t('State of Health'),
+              `${fmt(value('soh')?.value)} %`,
+              t('Battery controller: {v} %', {
+                v: fmt(value('soh_lbc')?.value, 1),
+              }),
+            )}
             {tile(t('State of charge'), `${fmt(value('soc')?.value, 1)} %`)}
             {tile(t('Pack voltage (sum of cells)'), `${fmt(report.pack_volts, 1)} V`)}
             {report.spread_mv !== null &&
@@ -177,7 +205,15 @@ export default function EvBattery() {
                       {row.map((v, i) => {
                         const idx = r * PER_ROW + i;
                         return (
-                          <td key={idx} title={t('Cell {n}', { n: idx + 1 })} style={{ background: cellColour(v, idx), textAlign: 'center', padding: '4px 6px' }}>
+                          <td
+                            key={idx}
+                            title={t('Cell {n}', { n: idx + 1 })}
+                            style={{
+                              background: cellColour(v, idx),
+                              textAlign: 'center',
+                              padding: '4px 6px',
+                            }}
+                          >
                             {v === null ? '–' : Math.round(v * 1000)}
                           </td>
                         );
@@ -187,6 +223,42 @@ export default function EvBattery() {
                 </tbody>
               </table>
             </div>
+          </div>
+
+          <div className="card" style={{ marginTop: 14 }}>
+            <h2>{t('Original battery?')}</h2>
+            {report.mileage ? (
+              <>
+                <dl className="kv">
+                  <dt>{t('Car odometer (vehicle controller)')}</dt>
+                  <dd>{km(report.mileage.car_km)}</dd>
+                  <dt>{t('Battery mileage (battery controller)')}</dt>
+                  <dd>{km(report.mileage.battery_km)}</dd>
+                  <dt>{t('Difference')}</dt>
+                  <dd>{km(report.mileage.difference_km)}</dd>
+                  {report.mileage.kwh_per_100km !== null && (
+                    <>
+                      <dt>{t("Average use over the battery's life")}</dt>
+                      <dd>
+                        {t('{v} kWh per 100 km', {
+                          v: report.mileage.kwh_per_100km.toFixed(1),
+                        })}
+                      </dd>
+                    </>
+                  )}
+                </dl>
+                <div className={`banner ${mileageVerdict(report.mileage)[0]}`} style={{ marginTop: 10 }}>
+                  {mileageVerdict(report.mileage)[1]}
+                </div>
+                <p className="small muted">
+                  {t(
+                    "The battery controller counts only the km driven with that battery in a car, so a large difference points to a battery fitted later. It is a strong hint, not proof: a replaced control unit or a reset counter can look the same. The dashboard's odometer should match the car's figure here.",
+                  )}
+                </p>
+              </>
+            ) : (
+              <p className="muted">{t("The car's odometer and the battery's km could not both be read, so they cannot be compared.")}</p>
+            )}
           </div>
 
           <div className="grid two" style={{ marginTop: 14 }}>

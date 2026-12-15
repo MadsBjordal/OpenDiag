@@ -49,8 +49,62 @@ pub struct EvBatteryReport {
     /// Sum of the cell voltages.
     pub pack_volts: Option<f64>,
     pub temperatures: Vec<Option<f64>>,
+    /// The car's odometer against the battery's own km counter.
+    #[serde(default)]
+    pub mileage: Option<EvMileage>,
     pub notes: Vec<String>,
     pub at_ms: i64,
+}
+
+/// The car's odometer next to the battery's km counter. The battery controller
+/// counts only the km driven with this battery fitted, so a battery with far
+/// fewer km than the car was most likely fitted later (replaced or upgraded);
+/// one with more came from a car that had driven further. A hint, not proof:
+/// a replaced vehicle controller or a reset counter gives the same picture.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EvMileage {
+    pub car_km: f64,
+    pub battery_km: f64,
+    /// Car minus battery.
+    pub difference_km: f64,
+    /// "match", "battery_fewer" or "battery_more".
+    pub verdict: String,
+    /// Energy through the battery per 100 km of the battery's own km.
+    pub kwh_per_100km: Option<f64>,
+}
+
+/// Counters above this are read errors, not distances.
+const KM_LIMIT: f64 = 2_000_000.0;
+
+/// Compares the car's and the battery's km. Within 1,000 km or 2 % of the
+/// car's odometer counts as the same.
+pub fn compare_mileage(
+    car_km: f64,
+    battery_km: f64,
+    battery_kwh: Option<f64>,
+) -> Option<EvMileage> {
+    if !(car_km > 0.0 && car_km < KM_LIMIT && (0.0..KM_LIMIT).contains(&battery_km)) {
+        return None;
+    }
+    let difference_km = car_km - battery_km;
+    let margin = (car_km * 0.02).max(1_000.0);
+    let verdict = if difference_km.abs() <= margin {
+        "match"
+    } else if difference_km > 0.0 {
+        "battery_fewer"
+    } else {
+        "battery_more"
+    };
+    let kwh_per_100km = battery_kwh
+        .filter(|k| *k > 0.0 && battery_km >= 100.0)
+        .map(|k| (k / battery_km * 1000.0).round() / 10.0);
+    Some(EvMileage {
+        car_km,
+        battery_km,
+        difference_km,
+        verdict: verdict.into(),
+        kwh_per_100km,
+    })
 }
 
 /// The bundled battery definitions (id, name) for the UI.
@@ -96,6 +150,7 @@ impl Engine {
             spread_mv: None,
             pack_volts: None,
             temperatures: vec![],
+            mileage: None,
             notes: vec![],
             at_ms: chrono::Utc::now().timestamp_millis(),
         };
@@ -251,6 +306,15 @@ impl Engine {
                 })
                 .collect();
         }
+        let val = |k: &str| r.values.iter().find(|v| v.key == k).and_then(|v| v.value);
+        if let (Some(car), Some(bat)) = (val("car_km"), val("battery_km")) {
+            r.mileage = compare_mileage(car, bat, val("battery_kwh"));
+            if r.mileage.is_none() {
+                r.notes.push(format!(
+                    "The odometer ({car} km) and the battery's km ({bat} km) cannot be compared: one of them is not a believable distance."
+                ));
+            }
+        }
         self.record_result(
             "ev_battery_read",
             if read.len() == r.cells.len() {
@@ -261,5 +325,29 @@ impl Engine {
             "",
         );
         Ok(r)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::compare_mileage;
+
+    #[test]
+    fn mileage_verdicts() {
+        assert_eq!(
+            compare_mileage(98_530.0, 98_100.0, None).unwrap().verdict,
+            "match"
+        );
+        let m = compare_mileage(98_530.0, 61_240.0, Some(9_186.0)).unwrap();
+        assert_eq!(m.verdict, "battery_fewer");
+        assert_eq!(m.difference_km, 37_290.0);
+        assert_eq!(m.kwh_per_100km, Some(15.0));
+        assert_eq!(
+            compare_mileage(40_000.0, 75_000.0, None).unwrap().verdict,
+            "battery_more"
+        );
+        // Read errors such as 16,757,605 km are not compared.
+        assert!(compare_mileage(98_530.0, 16_757_605.0, None).is_none());
+        assert!(compare_mileage(0.0, 1_000.0, None).is_none());
     }
 }

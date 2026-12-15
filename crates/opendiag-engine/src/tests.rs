@@ -634,6 +634,10 @@ fn ev_battery_of_the_simulated_zoe() {
     assert_eq!(v("soc"), Some(72.5));
     assert_eq!(v("battery_km"), Some(61_240.0));
     assert_eq!(v("full_charges"), Some(312.0));
+    assert_eq!(v("car_km"), Some(98_530.0));
+    let m = r.mileage.as_ref().expect("mileage compared");
+    assert_eq!(m.verdict, "battery_fewer");
+    assert_eq!(m.difference_km, 37_290.0);
     // Ordinary OBD requests afterwards go to the functional address again.
     let s = e.live_read(&["speed".to_string()]).unwrap();
     assert!(s[0].value.is_some(), "{:?}", s[0].error);

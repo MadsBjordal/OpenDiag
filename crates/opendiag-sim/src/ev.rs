@@ -37,6 +37,11 @@ fn cell_mv(b: &SimEvBattery, cell: u16) -> u64 {
 pub fn answer(b: &SimEvBattery, tx: u32, req: &[u8], t: f64) -> Vec<(u32, Vec<u8>)> {
     match (tx, req) {
         (0x7E4, [0x22, 0x32, 0x06]) => vec![(0x7EC, vec![0x62, 0x32, 0x06, b.soh])],
+        (0x7E4, [0x22, 0x20, 0x06]) => {
+            let mut m = vec![0x62, 0x20, 0x06];
+            put(&mut m, 24, 47, b.car_km as u64);
+            vec![(0x7EC, m)]
+        }
         (0x7E4, [sid, ..]) => vec![(0x7EC, vec![0x7F, *sid, 0x31])],
         (0x79B, [0x21, id]) => {
             let mut m = vec![0x61, *id];

@@ -128,3 +128,14 @@ identifiers on the same bus. `request_to` now switches the adapter to the
 (ATSP7 + ATSH18DB33F1) in `untarget`, as CanZE does. The simulated Zoe now
 answers OBD on 29 bit and ignores OBD requests while the adapter is left on
 11 bit, so the engine test proves the switch back.
+
+**Update 2026-12-15 (odometer):** the EV battery page also reads the car's
+odometer from the vehicle controller (UDS `22 20 06`, bits 24–47, km; CanZE
+`_Fields.csv` "Total vehicle distance", `Sid.EVC_Odometer`) and compares it
+with the battery controller's own km (`21 61`). Within 1,000 km or 2 % = the
+same; far fewer on the battery = most likely fitted later; more = from a car
+that drove further, or a replaced odometer/controller. Shown as a hint, never
+as proof. Counters over 2,000,000 km are treated as read errors (Car Scanner
+showed 16,757,605 km on one Zoe) and not compared. CanZE's per-unit file puts
+battery mileage at bits 88–119 and its summary file at 96–119; they agree
+whenever the km fit in 24 bits, so 96–119 stays.

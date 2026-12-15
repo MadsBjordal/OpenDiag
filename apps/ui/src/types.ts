@@ -447,8 +447,17 @@ export interface EvBatteryReport {
   spread_mv: number | null;
   pack_volts: number | null;
   temperatures: (number | null)[];
+  mileage?: EvMileage | null;
   notes: string[];
   at_ms: number;
+}
+
+export interface EvMileage {
+  car_km: number;
+  battery_km: number;
+  difference_km: number;
+  verdict: 'match' | 'battery_fewer' | 'battery_more';
+  kwh_per_100km: number | null;
 }
 
 // ── J1939 (trucks, buses, machines) ─────────────────────────────────────────
