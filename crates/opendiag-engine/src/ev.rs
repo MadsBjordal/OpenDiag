@@ -126,7 +126,58 @@ fn answer_to<'a>(msgs: &'a [EcuMessage], rx: &str, req: &[u8]) -> Option<&'a Ecu
 }
 
 impl Engine {
+    /// Reads the battery with one definition, or with `"auto"` the first bundled
+    /// definition whose battery controller answers (those addressed the way the
+    /// car's OBD answers first).
     pub fn ev_battery_read(&mut self, definition: &str) -> Result<EvBatteryReport> {
+        if definition != "auto" {
+            return self.ev_battery_read_one(definition);
+        }
+        let proto = vehicle_of(&mut self.conn)?.drv.protocol();
+        let mut defs = ev::bundled();
+        let native = |d: &EvBatteryDefinition| match proto {
+            Some(ObdProtocol::Can29_500) => d.protocol == "can29_500",
+            _ => d.protocol == "can11_500",
+        };
+        defs.sort_by_key(|d| !native(d));
+        let mut first: Option<EvBatteryReport> = None;
+        let mut tried = vec![];
+        for d in &defs {
+            let r = self.ev_battery_read_one(&d.id)?;
+            if r.supported {
+                let mut r = r;
+                if !tried.is_empty() {
+                    r.notes.push(format!(
+                        "Found automatically; tried first: {}.",
+                        tried.join(", ")
+                    ));
+                }
+                return Ok(r);
+            }
+            // The adapter cannot do it at all: another definition will not help.
+            let stop = r
+                .reason
+                .as_deref()
+                .is_some_and(|x| x.starts_with("The adapter cannot"));
+            tried.push(d.name.clone());
+            if first.is_none() {
+                first = Some(r);
+            }
+            if stop {
+                break;
+            }
+        }
+        let mut r = first.ok_or_else(|| EngineError::Invalid("No battery definitions.".into()))?;
+        if tried.len() > 1 {
+            r.reason = Some(format!(
+                "No battery controller answered. Tried: {}. Is the car switched on (ready, not just unlocked)?",
+                tried.join("; ")
+            ));
+        }
+        Ok(r)
+    }
+
+    fn ev_battery_read_one(&mut self, definition: &str) -> Result<EvBatteryReport> {
         let def: EvBatteryDefinition = ev::bundled()
             .into_iter()
             .find(|d| d.id == definition)
@@ -154,9 +205,9 @@ impl Engine {
             notes: vec![],
             at_ms: chrono::Utc::now().timestamp_millis(),
         };
-        // The battery units use 11-bit identifiers at 500 kbaud; a car whose OBD
-        // answers on 29 bit at the same speed (the Zoe does) is fine: the adapter
-        // switches for these requests and back afterwards.
+        // The battery units talk CAN at 500 kbaud; whether 11 or 29 bit, the
+        // adapter switches for these requests if the car's OBD uses the other
+        // identifier length, and switches back afterwards.
         if !matches!(
             c.drv.protocol(),
             Some(ObdProtocol::Can11_500 | ObdProtocol::Can29_500)
@@ -298,13 +349,27 @@ impl Engine {
             }
         }
         let t = &def.temperatures;
-        if let Some(d) = get(&t.ecu, &t.request) {
-            r.temperatures = (0..t.count)
-                .map(|k| {
-                    let s = t.start_bit + k as u32 * t.step_bits;
-                    ev::scaled(d, s, s + t.bits - 1, t.resolution, t.offset)
-                })
-                .collect();
+        let temps: Vec<Option<f64>> = def
+            .temperature_reads()
+            .into_iter()
+            .map(|(req, s)| {
+                get(&t.ecu, &req)
+                    .and_then(|d| ev::scaled(d, s, s + t.bits - 1, t.resolution, t.offset))
+            })
+            .collect();
+        if temps.iter().any(|v| v.is_some()) {
+            r.temperatures = temps;
+        }
+        // A km counter beyond any car's life is a read error, not a distance.
+        for v in r.values.iter_mut().filter(|v| v.unit == "km") {
+            if v.value.is_some_and(|k| k >= KM_LIMIT) {
+                r.notes.push(format!(
+                    "{}: the control unit gave {} km, which cannot be a real distance, so it is not shown.",
+                    v.name,
+                    v.value.unwrap_or_default()
+                ));
+                v.value = None;
+            }
         }
         let val = |k: &str| r.values.iter().find(|v| v.key == k).and_then(|v| v.value);
         if let (Some(car), Some(bat)) = (val("car_km"), val("battery_km")) {

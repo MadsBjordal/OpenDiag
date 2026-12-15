@@ -9,7 +9,11 @@ Statuses such as "not hardware-verified" are explained in
 
 ## Unreleased
 
-Nothing yet.
+### Added
+- **EV battery: Renault Zoe phase 2** (2019 on). A Zoe that answers from modules 18DAF1DA and 18DAF1DB is read with CanZE's phase 2 definitions: State of Health, state of charge, all 96 cells, 12 temperatures, the car's odometer, energy and charge counters. The page now finds out by itself which Zoe it is ("Find out automatically"). Not yet tried on a real car.
+
+### Changed
+- A km counter that gives an impossible value (millions of km) is left out with a note instead of being shown.
 
 ## Test build 16 (2026-12-15)
 

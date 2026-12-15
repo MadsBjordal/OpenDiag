@@ -671,3 +671,35 @@ fn ev_battery_needs_a_capable_adapter() {
     assert!(!r.supported);
     assert!(r.reason.unwrap().contains("adapter"));
 }
+
+#[test]
+fn ev_battery_of_the_simulated_zoe_phase_2() {
+    let (mut e, _) = engine(profiles::zoe2());
+    let r = e.ev_battery_read("auto").unwrap();
+    assert!(r.supported, "{:?} {:?}", r.reason, r.notes);
+    assert_eq!(r.definition, "renault-zoe-ph2");
+    assert_eq!(r.cells.len(), 96);
+    assert!(r.cells.iter().all(|c| c.is_some()), "{:?}", r.notes);
+    assert_eq!(r.lowest.as_ref().unwrap().cell, 12);
+    assert_eq!(r.temperatures.len(), 12);
+    let v = |k: &str| r.values.iter().find(|v| v.key == k).and_then(|v| v.value);
+    assert_eq!(v("soh"), Some(83.05));
+    assert_eq!(v("car_km"), Some(73_260.0));
+    assert_eq!(v("battery_km"), Some(73_110.0));
+    assert_eq!(v("full_charges"), Some(287.0));
+    assert_eq!(r.mileage.as_ref().unwrap().verdict, "match");
+    // OBD works again afterwards.
+    let s = e.live_read(&["speed".to_string()]).unwrap();
+    assert!(s[0].value.is_some(), "{:?}", s[0].error);
+}
+
+#[test]
+fn ev_battery_auto_finds_phase_1_on_a_29_bit_car() {
+    let (mut e, _) = engine(profiles::zoe());
+    let r = e.ev_battery_read("auto").unwrap();
+    assert!(r.supported, "{:?}", r.reason);
+    assert_eq!(r.definition, "renault-zoe-ph1");
+    assert!(r.notes.iter().any(|n| n.starts_with("Found automatically")));
+    let s = e.live_read(&["speed".to_string()]).unwrap();
+    assert!(s[0].value.is_some(), "{:?}", s[0].error);
+}

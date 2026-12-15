@@ -89,6 +89,8 @@ struct State {
     header: Option<u32>,
     /// `AT CRA`: only answers from this id are shown.
     receive_filter: Option<u32>,
+    /// AT CP: the top byte of a 29-bit header.
+    priority: u32,
 }
 
 /// Change the simulated vehicle while the app is connected to it.
@@ -236,6 +238,7 @@ impl State {
             monitoring: false,
             header: None,
             receive_filter: None,
+            priority: 0x18,
         }
     }
 
@@ -263,6 +266,7 @@ impl State {
         self.j1939_plain_header = false;
         self.header = None;
         self.receive_filter = None;
+        self.priority = 0x18;
     }
 
     fn ok(&self) -> Option<Vec<String>> {
@@ -372,8 +376,9 @@ impl State {
                         self.header = (h != 0x7DF).then_some(h);
                         self.ok()
                     }
-                    Ok(h) if sh.len() == 10 => {
-                        self.header = (h != 0x18DB33F1).then_some(h);
+                    Ok(h) if sh.len() == 8 => {
+                        let full = (self.priority << 24) | h;
+                        self.header = (full != 0x18DB33F1).then_some(full);
                         self.ok()
                     }
                     _ => Some(vec!["?".into()]),
@@ -389,6 +394,15 @@ impl State {
                     }
                     Err(_) => Some(vec!["?".into()]),
                 },
+                cp if cp.starts_with("CP") && cp.len() == 4 => {
+                    match u32::from_str_radix(&cp[2..], 16) {
+                        Ok(p) if p <= 0x1F => {
+                            self.priority = p;
+                            self.ok()
+                        }
+                        _ => Some(vec!["?".into()]),
+                    }
+                }
                 fc if fc.starts_with("FCSH")
                     || fc.starts_with("FCSD")
                     || fc.starts_with("FCSM") =>
@@ -501,7 +515,12 @@ impl State {
                 .unwrap_or(proto);
             let same_speed = matches!(proto, ObdProtocol::Can11_500 | ObdProtocol::Can29_500);
             let answers = match &self.vehicle.profile.ev {
-                Some(b) if same_speed && bus == ObdProtocol::Can11_500 => ev::answer(b, tx, req, t),
+                Some(b) if same_speed && b.phase == 2 && bus == ObdProtocol::Can29_500 => {
+                    ev::answer_ph2(b, tx, req, t)
+                }
+                Some(b) if same_speed && b.phase != 2 && bus == ObdProtocol::Can11_500 => {
+                    ev::answer(b, tx, req, t)
+                }
                 _ => vec![],
             };
             let mut any = false;

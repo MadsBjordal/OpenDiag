@@ -149,3 +149,23 @@ North American VINs (first character 1–5) or VINs with a valid check digit,
 otherwise "not in the VIN". Of the two years a code can mean, years more than
 one year ahead are dropped, and on North American VINs a letter in position 7
 means 2010 or later, a digit 2009 or earlier.
+
+## Zoe phase 2 and choosing the definition automatically (2026-12-15)
+
+The owner's Zoe (described as a 22 kWh car with a 41 kWh battery fitted) gave
+no answer to the phase 1 definition. Its OBD scan answered from 18DAF1DA and
+18DAF1DB, which CanZE's `ZOE_Ph2/_Ecus.csv` lists as the phase 2 vehicle
+controller and battery controller; Car Scanner's readings from it (SOH with
+two decimals, temperatures in 1/16 °C) match the phase 2 field formats too.
+So the car's electronics are phase 2, whatever was fitted.
+
+Added `renault-zoe-ph2` from CanZE's phase 2 files: 29-bit addressing
+(18DADBF1/18DAF1DB, 18DADAF1/18DAF1DA), UDS 22 reads only, one data id per
+cell (229021–229083, skipping the support-list ids 9040/9060/9080, as
+CanZE's `_Fields.csv` maps them), temperatures 229131–22913C. CanZE's own
+phase 2 mapping marks the battery's km as not available; `2291CF` is read
+but impossible values (Car Scanner showed 16,757,605 km) are dropped with a
+note. `request_to` now also addresses 29-bit units (ATCP + ATSH 6 hex +
+ATCRA/ATFCSH 8 hex), switching 11↔29 bit at the same speed and back.
+The page's default is "auto": definitions addressed like the car's OBD are
+tried first, the first one whose battery controller answers is used.

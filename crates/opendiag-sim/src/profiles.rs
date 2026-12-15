@@ -69,6 +69,14 @@ pub struct SimEvBattery {
     /// The car's odometer; more than `km` means the battery was fitted later.
     #[serde(default)]
     pub car_km: u32,
+    /// 1 = Zoe phase 1 battery controller (11 bit, KWP 21), 2 = phase 2
+    /// (29 bit, UDS 22 per value).
+    #[serde(default = "phase_one")]
+    pub phase: u8,
+}
+
+fn phase_one() -> u8 {
+    1
 }
 
 /// A control unit on a simulated J1939 network.
@@ -99,6 +107,7 @@ pub fn all() -> Vec<VehicleProfile> {
         legacy_car(),
         truck(),
         zoe(),
+        zoe2(),
     ]
 }
 
@@ -305,7 +314,7 @@ pub fn zoe() -> VehicleProfile {
     VehicleProfile {
         id: "sim-zoe".into(),
         name: "SIMULATED Renault Zoe (phase 1, 41 kWh)".into(),
-        description: "Electric car whose OBD answers on CAN 29 bit, 500 kbaud (as a real Zoe did), with a Renault battery controller on 11-bit identifiers: 96 cells, one of them (cell 37) lower than the rest, SOH 88 %. Answers almost no standard OBD-II requests, like a real electric car.".into(),
+        description: "Electric car whose OBD answers on CAN 29 bit, 500 kbaud, with a phase 1 Renault battery controller on 11-bit identifiers (the adapter has to switch): 96 cells, one of them (cell 37) lower than the rest, SOH 88 %. Answers almost no standard OBD-II requests, like a real electric car.".into(),
         kind: VehicleKind::Car,
         engine: Engine::Petrol,
         protocol: ObdProtocol::Can29_500,
@@ -317,6 +326,7 @@ pub fn zoe() -> VehicleProfile {
             soc: 72.5,
             km: 61_240,
             car_km: 98_530,
+            phase: 1,
         }),
         ecus: vec![SimEcu {
             address: 0x7EC,
@@ -332,5 +342,56 @@ pub fn zoe() -> VehicleProfile {
             monitors_available: 0,
             monitors_incomplete: 0,
         }],
+    }
+}
+
+pub fn zoe2() -> VehicleProfile {
+    VehicleProfile {
+        id: "sim-zoe2".into(),
+        name: "SIMULATED Renault Zoe (phase 2, 52 kWh)".into(),
+        description: "Zoe phase 2 (2019 on): OBD, the vehicle controller (18DAF1DA) and the battery controller (18DAF1DB) all on CAN 29 bit, 500 kbaud, one request per cell. The battery came with the car (its km match the odometer); cell 12 sits low, SOH 83.05 %.".into(),
+        kind: VehicleKind::Car,
+        engine: Engine::Petrol,
+        protocol: ObdProtocol::Can29_500,
+        year: 2020,
+        j1939: vec![],
+        ev: Some(SimEvBattery {
+            soh: 83,
+            weak_cell: 12,
+            soc: 41.0,
+            km: 73_110,
+            car_km: 73_260,
+            phase: 2,
+        }),
+        ecus: vec![
+            SimEcu {
+                address: 0xDA,
+                name: "Vehicle Control Module".into(),
+                pids: vec![0x0D, 0x46],
+                stored: vec![],
+                pending: vec![],
+                permanent: vec![],
+                freeze_dtc: None,
+                vin: None,
+                calid: None,
+                ecu_name: None,
+                monitors_available: 0,
+                monitors_incomplete: 0,
+            },
+            SimEcu {
+                address: 0xDB,
+                name: "Lithium Battery Controller".into(),
+                pids: vec![],
+                stored: vec![],
+                pending: vec![],
+                permanent: vec![],
+                freeze_dtc: None,
+                vin: None,
+                calid: None,
+                ecu_name: None,
+                monitors_available: 0,
+                monitors_incomplete: 0,
+            },
+        ],
     }
 }

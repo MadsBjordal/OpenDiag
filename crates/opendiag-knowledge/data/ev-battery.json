@@ -5,8 +5,13 @@
       "id": "renault-zoe-ph1",
       "name": "Renault Zoe (phase 1: 22 kWh ZE20 and 41 kWh ZE40 batteries)",
       "make": "Renault",
-      "models": ["Zoe"],
-      "years": { "from": 2012, "to": 2019 },
+      "models": [
+        "Zoe"
+      ],
+      "years": {
+        "from": 2012,
+        "to": 2019
+      },
       "protocol": "can11_500",
       "status": "not_hardware_verified",
       "provenance": {
@@ -16,19 +21,128 @@
         "url": "https://github.com/fesch/CanZE/tree/e9554a6081187b034ff79d032e2eaeb94c1206b1/app/src/main/assets/ZOE"
       },
       "ecus": [
-        { "id": "LBC", "name": "Lithium Battery Controller", "tx": "79B", "rx": "7BB" },
-        { "id": "EVC", "name": "Electric Vehicle Controller", "tx": "7E4", "rx": "7EC" }
+        {
+          "id": "LBC",
+          "name": "Lithium Battery Controller",
+          "tx": "79B",
+          "rx": "7BB"
+        },
+        {
+          "id": "EVC",
+          "name": "Electric Vehicle Controller",
+          "tx": "7E4",
+          "rx": "7EC"
+        }
       ],
       "fields": [
-        { "key": "soh", "name": "State of Health (SOH)", "ecu": "EVC", "request": "223206", "start_bit": 24, "end_bit": 31, "resolution": 1, "offset": 0, "unit": "%", "source": "_Fields.csv: State Of Health (SOH) HV battery" },
-        { "key": "soh_lbc", "name": "State of Health, battery controller's average", "ecu": "LBC", "request": "2161", "start_bit": 72, "end_bit": 79, "resolution": 0.5, "offset": 0, "unit": "%", "source": "LBC_Fields.csv: 21_61_#10_Battery State of Health (average)" },
-        { "key": "soc", "name": "State of charge (real)", "ecu": "LBC", "request": "2103", "start_bit": 192, "end_bit": 207, "resolution": 0.01, "offset": 0, "unit": "%", "source": "_Fields.csv: Real State of Charge" },
-        { "key": "temp_avg", "name": "Average battery temperature", "ecu": "LBC", "request": "2104", "start_bit": 600, "end_bit": 607, "resolution": 1, "offset": 40, "unit": "°C", "source": "_Fields.csv: 21_04_#76_Average_Battery_Temperature" },
-        { "key": "car_km", "name": "Car odometer (vehicle controller)", "ecu": "EVC", "request": "222006", "start_bit": 24, "end_bit": 47, "resolution": 1, "offset": 0, "unit": "km", "source": "_Fields.csv: Total vehicle distance (CanZE Sid.EVC_Odometer)" },
-        { "key": "battery_km", "name": "Battery mileage", "ecu": "LBC", "request": "2161", "start_bit": 96, "end_bit": 119, "resolution": 1, "offset": 0, "unit": "km", "source": "_Fields.csv: Battery mileage in km" },
-        { "key": "battery_kwh", "name": "Energy through the battery since new", "ecu": "LBC", "request": "2161", "start_bit": 120, "end_bit": 151, "resolution": 1, "offset": 0, "unit": "kWh", "source": "_Fields.csv: kWh from beginning of Battery life" },
-        { "key": "full_charges", "name": "Full charges", "ecu": "LBC", "request": "2166", "start_bit": 48, "end_bit": 63, "resolution": 1, "offset": 0, "unit": "", "source": "_Fields.csv: Full Charge counter" },
-        { "key": "partial_charges", "name": "Partial charges", "ecu": "LBC", "request": "2166", "start_bit": 64, "end_bit": 79, "resolution": 1, "offset": 0, "unit": "", "source": "_Fields.csv: Partial Charge counter" }
+        {
+          "key": "soh",
+          "name": "State of Health (SOH)",
+          "ecu": "EVC",
+          "request": "223206",
+          "start_bit": 24,
+          "end_bit": 31,
+          "resolution": 1,
+          "offset": 0,
+          "unit": "%",
+          "source": "_Fields.csv: State Of Health (SOH) HV battery"
+        },
+        {
+          "key": "soh_lbc",
+          "name": "State of Health, battery controller's average",
+          "ecu": "LBC",
+          "request": "2161",
+          "start_bit": 72,
+          "end_bit": 79,
+          "resolution": 0.5,
+          "offset": 0,
+          "unit": "%",
+          "source": "LBC_Fields.csv: 21_61_#10_Battery State of Health (average)"
+        },
+        {
+          "key": "soc",
+          "name": "State of charge (real)",
+          "ecu": "LBC",
+          "request": "2103",
+          "start_bit": 192,
+          "end_bit": 207,
+          "resolution": 0.01,
+          "offset": 0,
+          "unit": "%",
+          "source": "_Fields.csv: Real State of Charge"
+        },
+        {
+          "key": "temp_avg",
+          "name": "Average battery temperature",
+          "ecu": "LBC",
+          "request": "2104",
+          "start_bit": 600,
+          "end_bit": 607,
+          "resolution": 1,
+          "offset": 40,
+          "unit": "°C",
+          "source": "_Fields.csv: 21_04_#76_Average_Battery_Temperature"
+        },
+        {
+          "key": "car_km",
+          "name": "Car odometer (vehicle controller)",
+          "ecu": "EVC",
+          "request": "222006",
+          "start_bit": 24,
+          "end_bit": 47,
+          "resolution": 1,
+          "offset": 0,
+          "unit": "km",
+          "source": "_Fields.csv: Total vehicle distance (CanZE Sid.EVC_Odometer)"
+        },
+        {
+          "key": "battery_km",
+          "name": "Battery mileage",
+          "ecu": "LBC",
+          "request": "2161",
+          "start_bit": 96,
+          "end_bit": 119,
+          "resolution": 1,
+          "offset": 0,
+          "unit": "km",
+          "source": "_Fields.csv: Battery mileage in km"
+        },
+        {
+          "key": "battery_kwh",
+          "name": "Energy through the battery since new",
+          "ecu": "LBC",
+          "request": "2161",
+          "start_bit": 120,
+          "end_bit": 151,
+          "resolution": 1,
+          "offset": 0,
+          "unit": "kWh",
+          "source": "_Fields.csv: kWh from beginning of Battery life"
+        },
+        {
+          "key": "full_charges",
+          "name": "Full charges",
+          "ecu": "LBC",
+          "request": "2166",
+          "start_bit": 48,
+          "end_bit": 63,
+          "resolution": 1,
+          "offset": 0,
+          "unit": "",
+          "source": "_Fields.csv: Full Charge counter"
+        },
+        {
+          "key": "partial_charges",
+          "name": "Partial charges",
+          "ecu": "LBC",
+          "request": "2166",
+          "start_bit": 64,
+          "end_bit": 79,
+          "resolution": 1,
+          "offset": 0,
+          "unit": "",
+          "source": "_Fields.csv: Partial Charge counter"
+        }
       ],
       "cells": {
         "ecu": "LBC",
@@ -36,8 +150,18 @@
         "resolution": 0.001,
         "unit": "V",
         "groups": [
-          { "request": "2141", "first_cell": 1, "count": 62, "start_bit": 16 },
-          { "request": "2142", "first_cell": 63, "count": 34, "start_bit": 16 }
+          {
+            "request": "2141",
+            "first_cell": 1,
+            "count": 62,
+            "start_bit": 16
+          },
+          {
+            "request": "2142",
+            "first_cell": 63,
+            "count": 34,
+            "start_bit": 16
+          }
         ],
         "source": "_Fields.csv: Cell 01 V … Cell 96 V"
       },
@@ -52,6 +176,773 @@
         "offset": 40,
         "unit": "°C",
         "source": "_Fields.csv: Cell 1 Temperature … Cell 12 Temperature (one sensor per module)"
+      }
+    },
+    {
+      "id": "renault-zoe-ph2",
+      "name": "Renault Zoe (phase 2, 2019 on: 52 kWh ZE50 battery)",
+      "make": "Renault",
+      "models": [
+        "Zoe"
+      ],
+      "years": {
+        "from": 2019,
+        "to": null
+      },
+      "protocol": "can29_500",
+      "status": "not_hardware_verified",
+      "provenance": {
+        "kind": "community_research",
+        "source": "CanZE (The CanZE Team): app/src/main/assets/ZOE_Ph2/_Ecus.csv, _Fields.csv (the phase 1 fields mapped to phase 2 requests), LBC_Fields.csv and EVC-HCM-VCM_Fields.csv; read the same way as CanZE. CanZE's signed fields with offset -2147483648 are given here with offset 0, which reads the same raw bits to the same value.",
+        "license": "GPL-3.0-or-later",
+        "url": "https://github.com/fesch/CanZE/tree/e9554a6081187b034ff79d032e2eaeb94c1206b1/app/src/main/assets/ZOE_Ph2"
+      },
+      "ecus": [
+        {
+          "id": "LBC",
+          "name": "Lithium Battery Controller",
+          "tx": "18DADBF1",
+          "rx": "18DAF1DB"
+        },
+        {
+          "id": "EVC",
+          "name": "Vehicle Control Module (EVC)",
+          "tx": "18DADAF1",
+          "rx": "18DAF1DA"
+        }
+      ],
+      "fields": [
+        {
+          "key": "soh",
+          "name": "State of Health (SOH)",
+          "ecu": "LBC",
+          "request": "229003",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.01,
+          "offset": 0,
+          "unit": "%",
+          "source": "_Fields.csv 7ec.623206.24 → LBC 229003 Battery SOH (Zxx_sohe_avg)"
+        },
+        {
+          "key": "soc",
+          "name": "State of charge (as on the dashboard)",
+          "ecu": "LBC",
+          "request": "229002",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.01,
+          "offset": 0,
+          "unit": "%",
+          "source": "LBC_Fields.csv 229002 Battery USOC (Wxx_usoc_avg)"
+        },
+        {
+          "key": "temp_avg",
+          "name": "Average battery temperature",
+          "ecu": "LBC",
+          "request": "229012",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.0625,
+          "offset": 640,
+          "unit": "°C",
+          "source": "_Fields.csv 7bb.6104.600 → LBC 229012 Mean battery compartment temp"
+        },
+        {
+          "key": "car_km",
+          "name": "Car odometer (vehicle controller)",
+          "ecu": "EVC",
+          "request": "222006",
+          "start_bit": 24,
+          "end_bit": 47,
+          "resolution": 1,
+          "offset": 0,
+          "unit": "km",
+          "source": "EVC-HCM-VCM_Fields.csv 222006 Total vehicle distance"
+        },
+        {
+          "key": "battery_km",
+          "name": "Battery mileage",
+          "ecu": "LBC",
+          "request": "2291CF",
+          "start_bit": 24,
+          "end_bit": 55,
+          "resolution": 0.03125,
+          "offset": 0,
+          "unit": "km",
+          "source": "LBC_Fields.csv 2291CF Battery mileage (Zxx_dist_pack_mem); CanZE's own phase 2 mapping marks battery km as not available, so this may not hold a distance"
+        },
+        {
+          "key": "battery_kwh",
+          "name": "Energy taken out of the battery since new",
+          "ecu": "LBC",
+          "request": "229245",
+          "start_bit": 24,
+          "end_bit": 55,
+          "resolution": 0.001,
+          "offset": 0,
+          "unit": "kWh",
+          "source": "LBC_Fields.csv 229245 Cumulated energy in discharge: CD mode (Zxx_kwh_dch_cd)"
+        },
+        {
+          "key": "kwh_charged",
+          "name": "Energy charged into the battery since new",
+          "ecu": "LBC",
+          "request": "229243",
+          "start_bit": 24,
+          "end_bit": 55,
+          "resolution": 0.001,
+          "offset": 0,
+          "unit": "kWh",
+          "source": "_Fields.csv 7bb.6161.120 → LBC 229243 Cumulated energy in charge"
+        },
+        {
+          "key": "full_charges",
+          "name": "Full charges",
+          "ecu": "LBC",
+          "request": "229210",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 1,
+          "offset": 0,
+          "unit": "",
+          "source": "LBC_Fields.csv 229210 Overall number of complete charge"
+        },
+        {
+          "key": "partial_charges",
+          "name": "Partial charges",
+          "ecu": "LBC",
+          "request": "229215",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 1,
+          "offset": 0,
+          "unit": "",
+          "source": "LBC_Fields.csv 229215 Overall number of partial charge"
+        },
+        {
+          "key": "dc_charges",
+          "name": "Fast (DC) charges",
+          "ecu": "LBC",
+          "request": "229211",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 1,
+          "offset": 0,
+          "unit": "",
+          "source": "LBC_Fields.csv 229211 Overall number of DC charge"
+        }
+      ],
+      "cells": {
+        "ecu": "LBC",
+        "bits": 16,
+        "resolution": 0.0009765625,
+        "unit": "V",
+        "groups": [
+          {
+            "request": "229021",
+            "first_cell": 1,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229022",
+            "first_cell": 2,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229023",
+            "first_cell": 3,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229024",
+            "first_cell": 4,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229025",
+            "first_cell": 5,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229026",
+            "first_cell": 6,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229027",
+            "first_cell": 7,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229028",
+            "first_cell": 8,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229029",
+            "first_cell": 9,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22902A",
+            "first_cell": 10,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22902B",
+            "first_cell": 11,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22902C",
+            "first_cell": 12,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22902D",
+            "first_cell": 13,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22902E",
+            "first_cell": 14,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22902F",
+            "first_cell": 15,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229030",
+            "first_cell": 16,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229031",
+            "first_cell": 17,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229032",
+            "first_cell": 18,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229033",
+            "first_cell": 19,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229034",
+            "first_cell": 20,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229035",
+            "first_cell": 21,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229036",
+            "first_cell": 22,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229037",
+            "first_cell": 23,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229038",
+            "first_cell": 24,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229039",
+            "first_cell": 25,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22903A",
+            "first_cell": 26,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22903B",
+            "first_cell": 27,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22903C",
+            "first_cell": 28,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22903D",
+            "first_cell": 29,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22903E",
+            "first_cell": 30,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22903F",
+            "first_cell": 31,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229041",
+            "first_cell": 32,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229042",
+            "first_cell": 33,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229043",
+            "first_cell": 34,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229044",
+            "first_cell": 35,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229045",
+            "first_cell": 36,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229046",
+            "first_cell": 37,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229047",
+            "first_cell": 38,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229048",
+            "first_cell": 39,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229049",
+            "first_cell": 40,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22904A",
+            "first_cell": 41,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22904B",
+            "first_cell": 42,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22904C",
+            "first_cell": 43,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22904D",
+            "first_cell": 44,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22904E",
+            "first_cell": 45,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22904F",
+            "first_cell": 46,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229050",
+            "first_cell": 47,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229051",
+            "first_cell": 48,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229052",
+            "first_cell": 49,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229053",
+            "first_cell": 50,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229054",
+            "first_cell": 51,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229055",
+            "first_cell": 52,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229056",
+            "first_cell": 53,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229057",
+            "first_cell": 54,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229058",
+            "first_cell": 55,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229059",
+            "first_cell": 56,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22905A",
+            "first_cell": 57,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22905B",
+            "first_cell": 58,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22905C",
+            "first_cell": 59,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22905D",
+            "first_cell": 60,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22905E",
+            "first_cell": 61,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22905F",
+            "first_cell": 62,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229061",
+            "first_cell": 63,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229062",
+            "first_cell": 64,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229063",
+            "first_cell": 65,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229064",
+            "first_cell": 66,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229065",
+            "first_cell": 67,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229066",
+            "first_cell": 68,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229067",
+            "first_cell": 69,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229068",
+            "first_cell": 70,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229069",
+            "first_cell": 71,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22906A",
+            "first_cell": 72,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22906B",
+            "first_cell": 73,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22906C",
+            "first_cell": 74,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22906D",
+            "first_cell": 75,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22906E",
+            "first_cell": 76,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22906F",
+            "first_cell": 77,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229070",
+            "first_cell": 78,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229071",
+            "first_cell": 79,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229072",
+            "first_cell": 80,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229073",
+            "first_cell": 81,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229074",
+            "first_cell": 82,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229075",
+            "first_cell": 83,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229076",
+            "first_cell": 84,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229077",
+            "first_cell": 85,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229078",
+            "first_cell": 86,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229079",
+            "first_cell": 87,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22907A",
+            "first_cell": 88,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22907B",
+            "first_cell": 89,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22907C",
+            "first_cell": 90,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22907D",
+            "first_cell": 91,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22907E",
+            "first_cell": 92,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "22907F",
+            "first_cell": 93,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229081",
+            "first_cell": 94,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229082",
+            "first_cell": 95,
+            "count": 1,
+            "start_bit": 24
+          },
+          {
+            "request": "229083",
+            "first_cell": 96,
+            "count": 1,
+            "start_bit": 24
+          }
+        ],
+        "source": "_Fields.csv: 7bb.6141/6142 Cell 01 V … Cell 96 V → LBC 229021 … 229083 (one request per cell; DIDs 9040, 9060 and 9080 are support lists, not cells)"
+      },
+      "temperatures": {
+        "ecu": "LBC",
+        "request": "",
+        "requests": [
+          "229131",
+          "229132",
+          "229133",
+          "229134",
+          "229135",
+          "229136",
+          "229137",
+          "229138",
+          "229139",
+          "22913A",
+          "22913B",
+          "22913C"
+        ],
+        "count": 12,
+        "start_bit": 24,
+        "step_bits": 0,
+        "bits": 16,
+        "resolution": 0.0625,
+        "offset": 640,
+        "unit": "°C",
+        "source": "_Fields.csv: 7bb.6104.32 … 7bb.6104.296 Cell 1 … 12 Temperature → LBC 229131 … 22913C"
       }
     }
   ]

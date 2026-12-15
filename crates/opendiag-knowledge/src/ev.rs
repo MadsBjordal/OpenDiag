@@ -32,7 +32,7 @@ pub struct EvYears {
 pub struct EvEcu {
     pub id: String,
     pub name: String,
-    /// CAN id requests go to (11 bit, hex).
+    /// CAN id requests go to (hex; 11 or 29 bit, as `protocol` says).
     pub tx: String,
     /// CAN id answers come from.
     pub rx: String,
@@ -79,7 +79,11 @@ pub struct EvCells {
 #[serde(deny_unknown_fields)]
 pub struct EvTemperatures {
     pub ecu: String,
+    /// One request holding `count` sensors, `step_bits` apart ...
     pub request: String,
+    /// ... or one request per sensor, each at `start_bit` (then `request` is empty).
+    #[serde(default)]
+    pub requests: Vec<String>,
     pub count: u16,
     pub start_bit: u32,
     pub step_bits: u32,
@@ -98,7 +102,7 @@ pub struct EvBatteryDefinition {
     pub make: String,
     pub models: Vec<String>,
     pub years: EvYears,
-    /// Only "can11_500" so far.
+    /// "can11_500" or "can29_500": how the battery units are addressed.
     pub protocol: String,
     pub status: String,
     pub provenance: EvProvenance,
@@ -139,16 +143,34 @@ impl EvBatteryDefinition {
                     .iter()
                     .map(|g| (self.cells.ecu.clone(), g.request.clone())),
             )
-            .chain([(
-                self.temperatures.ecu.clone(),
-                self.temperatures.request.clone(),
-            )]);
+            .chain(
+                self.temperature_reads()
+                    .into_iter()
+                    .map(|(req, _)| (self.temperatures.ecu.clone(), req)),
+            );
         for r in all {
             if !out.contains(&r) {
                 out.push(r);
             }
         }
         out
+    }
+}
+
+impl EvBatteryDefinition {
+    /// (request, first bit) of every temperature sensor, sensor 1 first.
+    pub fn temperature_reads(&self) -> Vec<(String, u32)> {
+        let t = &self.temperatures;
+        if t.requests.is_empty() {
+            (0..t.count)
+                .map(|k| (t.request.clone(), t.start_bit + k as u32 * t.step_bits))
+                .collect()
+        } else {
+            t.requests
+                .iter()
+                .map(|r| (r.clone(), t.start_bit))
+                .collect()
+        }
     }
 }
 
@@ -197,7 +219,11 @@ mod tests {
         let defs = bundled();
         assert!(!defs.is_empty());
         for d in &defs {
-            assert_eq!(d.protocol, "can11_500");
+            assert!(matches!(d.protocol.as_str(), "can11_500" | "can29_500"));
+            if !d.temperatures.requests.is_empty() {
+                assert!(d.temperatures.request.is_empty());
+                assert_eq!(d.temperatures.requests.len(), d.temperatures.count as usize);
+            }
             assert!(d.provenance.url.starts_with("https://"));
             assert!(!d.provenance.license.is_empty());
             let mut keys = std::collections::HashSet::new();
@@ -220,10 +246,22 @@ mod tests {
             for e in &d.ecus {
                 let tx = u32::from_str_radix(&e.tx, 16).unwrap();
                 let rx = u32::from_str_radix(&e.rx, 16).unwrap();
-                assert!(tx <= 0x7FF && rx <= 0x7FF);
+                if d.protocol == "can11_500" {
+                    assert!(tx <= 0x7FF && rx <= 0x7FF);
+                } else {
+                    assert!(tx > 0x7FF && tx <= 0x1FFF_FFFF && rx > 0x7FF && rx <= 0x1FFF_FFFF);
+                }
             }
             let cells: u16 = d.cells.groups.iter().map(|g| g.count).sum();
-            assert_eq!(cells, 96, "{}: Zoe phase 1 has 96 cells in series", d.id);
+            assert_eq!(
+                cells, 96,
+                "{}: the Zoe battery has 96 cells in series",
+                d.id
+            );
+            let mut firsts: Vec<u16> = d.cells.groups.iter().map(|g| g.first_cell).collect();
+            firsts.sort();
+            firsts.dedup();
+            assert_eq!(firsts.len(), d.cells.groups.len(), "{}: a cell twice", d.id);
         }
     }
 

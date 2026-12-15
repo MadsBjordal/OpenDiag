@@ -53,8 +53,8 @@ export default function EvBattery() {
   useEffect(() => {
     call<[string, string][]>('ev_definitions')
       .then((d) => {
-        setDefs(d);
-        if (d.length) setDef(d[0][0]);
+        setDefs(d.length > 1 ? [['auto', t('Find out automatically')], ...d] : d);
+        if (d.length) setDef(d.length > 1 ? 'auto' : d[0][0]);
       })
       .catch(setError);
   }, []);
@@ -165,13 +165,14 @@ export default function EvBattery() {
 
       {report?.supported && (
         <>
-          <div className="gauge-grid" style={{ marginTop: 14 }}>
+          <p className="small" style={{ marginTop: 14 }}>
+            <b>{t('Read as:')}</b> {report.definition_name}
+          </p>
+          <div className="gauge-grid">
             {tile(
               t('State of Health'),
-              `${fmt(value('soh')?.value)} %`,
-              t('Battery controller: {v} %', {
-                v: fmt(value('soh_lbc')?.value, 1),
-              }),
+              `${fmt(value('soh')?.value, value('soh_lbc') ? 0 : 2)} %`,
+              value('soh_lbc') ? t('Battery controller: {v} %', { v: fmt(value('soh_lbc')?.value, 1) }) : undefined,
             )}
             {tile(t('State of charge'), `${fmt(value('soc')?.value, 1)} %`)}
             {tile(t('Pack voltage (sum of cells)'), `${fmt(report.pack_volts, 1)} V`)}
@@ -282,12 +283,24 @@ export default function EvBattery() {
               <dl className="kv">
                 <dt>{t('Battery mileage')}</dt>
                 <dd>{fmt(value('battery_km')?.value)} km</dd>
-                <dt>{t('Energy through the battery since new')}</dt>
+                <dt>{t(value('battery_kwh')?.name ?? 'Energy through the battery since new')}</dt>
                 <dd>{fmt(value('battery_kwh')?.value)} kWh</dd>
                 <dt>{t('Full charges')}</dt>
                 <dd>{fmt(value('full_charges')?.value)}</dd>
                 <dt>{t('Partial charges')}</dt>
                 <dd>{fmt(value('partial_charges')?.value)}</dd>
+                {value('dc_charges') && (
+                  <>
+                    <dt>{t('Fast (DC) charges')}</dt>
+                    <dd>{fmt(value('dc_charges')?.value)}</dd>
+                  </>
+                )}
+                {value('kwh_charged') && (
+                  <>
+                    <dt>{t('Energy charged into the battery since new')}</dt>
+                    <dd>{fmt(value('kwh_charged')?.value)} kWh</dd>
+                  </>
+                )}
               </dl>
             </div>
           </div>
