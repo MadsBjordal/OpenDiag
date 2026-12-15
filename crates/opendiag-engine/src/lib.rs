@@ -19,7 +19,7 @@ mod scan;
 pub mod share;
 
 pub use clear::{ClearPlan, ClearResult, EcuClearResult};
-pub use ev::{ev_definitions, EvBatteryReport, EvCellStat, EvEnergyCheck, EvMileage, EvValue};
+pub use ev::{ev_definitions, EvBatteryReport, EvCellStat, EvEnergyCheck, EvMileage, EvTextValue, EvValue};
 pub use j1939::{J1939Code, J1939Module, J1939Report};
 pub use misfire::{CylinderMisfire, MisfireReport};
 pub use scan::ScanProgress;

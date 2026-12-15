@@ -19,6 +19,38 @@ function spreadVerdict(mv: number): [string, string] {
   return ['bad', t('A cell or module sits apart from the rest: worth checking')];
 }
 
+/** Values with their own place on the page; the rest go in "More from the battery controller". */
+const SHOWN = new Set([
+  'soh',
+  'soh_lbc',
+  'soc',
+  'temp_avg',
+  'car_km',
+  'battery_km',
+  'battery_kwh',
+  'kwh_charged',
+  'full_charges',
+  'partial_charges',
+  'dc_charges',
+  'pack_age_min',
+  'available_kwh',
+]);
+
+/** Minutes as years and days, e.g. "4 years 37 days". */
+function age(min: number): string {
+  const days = Math.floor(min / 1440);
+  const years = Math.floor(days / 365);
+  const rest = days - years * 365;
+  return years > 0 ? t('{y} years {d} days', { y: years, d: rest }) : t('{d} days', { d: days });
+}
+
+/** Enough decimals for the unit, without long tails. */
+function digitsFor(v: number, unit: string): number {
+  if (unit === 'V' && Math.abs(v) < 20) return 3;
+  if (unit === '' || unit === 'min' || unit === 'rpm') return 0;
+  return Math.abs(v) >= 100 ? 1 : 2;
+}
+
 function km(v: number): string {
   return `${Math.round(v).toLocaleString()} km`;
 }
@@ -330,6 +362,41 @@ export default function EvBattery() {
             )}
           </div>
 
+          {((report.texts ?? []).length > 0 || value('pack_age_min') || value('available_kwh')) && (
+            <div className="card" style={{ marginTop: 14 }}>
+              <h2>{t('Battery identity and age')}</h2>
+              <dl className="kv">
+                {(report.texts ?? []).map((x) => (
+                  <span key={x.key} style={{ display: 'contents' }}>
+                    <dt>{x.name}</dt>
+                    <dd className="mono">{x.value ?? t('not reported by this battery')}</dd>
+                  </span>
+                ))}
+                {value('pack_age_min') && (
+                  <>
+                    <dt>{t('Time since the pack was first powered up')}</dt>
+                    <dd>
+                      {value('pack_age_min')?.value != null
+                        ? `${age(value('pack_age_min')!.value!)} (${t('{h} hours', { h: Math.round(value('pack_age_min')!.value! / 60).toLocaleString() })})`
+                        : t('not reported by this battery')}
+                    </dd>
+                  </>
+                )}
+                {value('available_kwh') && (
+                  <>
+                    <dt>{t('Energy available now')}</dt>
+                    <dd>{value('available_kwh')?.value != null ? `${fmt(value('available_kwh')!.value, 1)} kWh` : t('not reported by this battery')}</dd>
+                  </>
+                )}
+              </dl>
+              <p className="small muted">
+                {t(
+                  "The battery's own identification numbers stay with the battery when it is moved to another car. The time since first power-up is counted by the battery controller, so it shows the battery's age even when the car is older. Energy available now divided by the state of charge gives a rough idea of the usable capacity (41 kWh and 52 kWh batteries differ clearly).",
+                )}
+              </p>
+            </div>
+          )}
+
           <div className="grid two" style={{ marginTop: 14 }}>
             <div className="card">
               <h2>{t('Module temperatures')}</h2>
@@ -372,6 +439,25 @@ export default function EvBattery() {
               </dl>
             </div>
           </div>
+
+          {report.values.some((v) => !SHOWN.has(v.key)) && (
+            <div className="card" style={{ marginTop: 14 }}>
+              <h2>{t('More from the battery controller')}</h2>
+              <dl className="kv">
+                {report.values
+                  .filter((v) => !SHOWN.has(v.key))
+                  .map((v) => (
+                    <span key={v.key} style={{ display: 'contents' }}>
+                      <dt>{v.name}</dt>
+                      <dd>{v.value === null ? t('not reported by this battery') : `${fmt(v.value, digitsFor(v.value, v.unit))}${v.unit ? ` ${v.unit}` : ''}`}</dd>
+                    </span>
+                  ))}
+              </dl>
+              <p className="small muted">
+                {t('Read as the battery controller reports them, named as in the CanZE definitions. Power limits and resistance change with temperature and state of charge.')}
+              </p>
+            </div>
+          )}
 
           {report.notes.length > 0 && (
             <ul className="small muted">

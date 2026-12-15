@@ -38,6 +38,18 @@ pub struct EvEcu {
     pub rx: String,
 }
 
+/// A text the control unit sends as characters (an identification number),
+/// read from the first data byte after the response header to the end.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvText {
+    pub key: String,
+    pub name: String,
+    pub ecu: String,
+    pub request: String,
+    pub source: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EvField {
@@ -110,6 +122,8 @@ pub struct EvBatteryDefinition {
     pub fields: Vec<EvField>,
     pub cells: EvCells,
     pub temperatures: EvTemperatures,
+    #[serde(default)]
+    pub texts: Vec<EvText>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -147,6 +161,11 @@ impl EvBatteryDefinition {
                 self.temperature_reads()
                     .into_iter()
                     .map(|(req, _)| (self.temperatures.ecu.clone(), req)),
+            )
+            .chain(
+                self.texts
+                    .iter()
+                    .map(|t| (t.ecu.clone(), t.request.clone())),
             );
         for r in all {
             if !out.contains(&r) {
@@ -199,6 +218,23 @@ pub fn scaled(data: &[u8], start: u32, end: u32, resolution: f64, offset: i64) -
         .map(|raw| ((raw as i64 - offset) as f64 * resolution * 1e6).round() / 1e6)
 }
 
+/// The characters of a text answer after its `header` bytes (service + data
+/// id). Padding (NUL, 0xFF, spaces) is trimmed; `None` when nothing printable
+/// is left or a byte is not plain ASCII, so a binary answer is never shown as
+/// text.
+pub fn text_of(data: &[u8], header: usize) -> Option<String> {
+    let body = data.get(header..)?;
+    let s: String = body
+        .iter()
+        .map(|&b| if b == 0 || b == 0xFF { ' ' } else { b as char })
+        .collect();
+    let s = s.trim().to_string();
+    if s.is_empty() || !s.chars().all(|c| c.is_ascii_graphic() || c == ' ') {
+        return None;
+    }
+    Some(s)
+}
+
 /// Hex text to bytes ("2161" → [0x21, 0x61]).
 pub fn request_bytes(hex: &str) -> Option<Vec<u8>> {
     if !hex.len().is_multiple_of(2) {
@@ -213,6 +249,17 @@ pub fn request_bytes(hex: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn texts() {
+        assert_eq!(
+            text_of(&[0x62, 0x90, 0x1B, b'A', b'B', b'1', 0, 0xFF], 3).as_deref(),
+            Some("AB1")
+        );
+        assert_eq!(text_of(&[0x62, 0x90, 0x1B, 0x01, 0x02], 3), None);
+        assert_eq!(text_of(&[0x62, 0x90, 0x1B, 0xFF, 0xFF], 3), None);
+        assert_eq!(text_of(&[0x62, 0x90], 3), None);
+    }
 
     #[test]
     fn bundled_definitions_are_consistent() {
@@ -232,6 +279,10 @@ mod tests {
                 assert!(d.ecu(&f.ecu).is_some(), "{}: unknown ECU", f.key);
                 assert!(f.end_bit >= f.start_bit && f.end_bit - f.start_bit < 64);
                 assert!(!f.source.is_empty());
+            }
+            for t in &d.texts {
+                assert!(keys.insert(&t.key), "duplicate key {}", t.key);
+                assert!(d.ecu(&t.ecu).is_some(), "{}: unknown ECU", t.key);
             }
             for (ecu, req) in d.requests() {
                 assert!(d.ecu(&ecu).is_some());

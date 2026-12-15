@@ -122,6 +122,42 @@ pub fn answer_ph2(b: &SimEvBattery, tx: u32, req: &[u8], t: f64) -> Vec<(u32, Ve
                 0x9210 => reply(LBC, did, 16, 287),
                 0x9215 => reply(LBC, did, 16, 912),
                 0x9211 => reply(LBC, did, 16, 64),
+                // Simulated extras (plausible values, not from a real car).
+                0x91C8 => reply(LBC, did, 24, (b.soc * 0.01 * 52_000.0 * b.soh as f64 / 100.0) as u64),
+                0x91C1 => reply(LBC, did, 24, 2_400_000),
+                0x91BC => reply(LBC, did, 16, 975),
+                0x91BD => reply(LBC, did, 16, 968),
+                0x91C6 => reply(LBC, did, 16, 340),
+                0x91C7 => reply(LBC, did, 16, 352),
+                0x900F => reply(LBC, did, 16, 9_800),
+                0x900E => reply(LBC, did, 16, 4_200),
+                0x9018 => reply(LBC, did, 16, 4_600),
+                0x9005 => reply(LBC, did, 16, 3_890),
+                0x900D => reply(LBC, did, 32, 48_000 + 40),
+                0x9001 => reply(LBC, did, 16, 300 + (b.soc * 100.0) as u64 + 150),
+                0x91B9 => reply(LBC, did, 16, 300 + (b.soc * 100.0) as u64 + 50),
+                0x91BA => reply(LBC, did, 16, 300 + (b.soc * 100.0) as u64 + 250),
+                0x9013 => reply(LBC, did, 16, 640 + (13 + warm) * 16),
+                0x9014 => reply(LBC, did, 16, 640 + (15 + warm) * 16),
+                0x91CD => reply(LBC, did, 16, 640 + 12 * 16),
+                0x91B7 => reply(LBC, did, 16, 640 + 24 * 16),
+                0x9011 => reply(LBC, did, 16, 14_080),
+                0x9244 => reply(LBC, did, 32, 0),
+                0x9247 => reply(LBC, did, 32, b.km as u64 * 22),
+                0x9246 => reply(LBC, did, 32, 0),
+                0x9212 => reply(LBC, did, 16, 1_150),
+                0x924F => reply(LBC, did, 32, 310 * 1024),
+                0x9250 => reply(LBC, did, 32, 1_920 * 1024),
+                0x901B..=0x901D => {
+                    let text: &[u8] = match did {
+                        0x901B => b"SIMBATTERY000000000000001",
+                        0x901C => b"SIMTRACE00000000001",
+                        _ => b"SIMFIN01",
+                    };
+                    let mut m = vec![0x62, hi.to_owned(), lo.to_owned()];
+                    m.extend_from_slice(text);
+                    vec![(LBC, m)]
+                }
                 _ => vec![(LBC, vec![0x7F, 0x22, 0x31])],
             }
         }

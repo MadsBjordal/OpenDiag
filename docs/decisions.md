@@ -173,3 +173,8 @@ tried first, the first one whose battery controller answers is used.
 ## 2026-12-15: No model year from European VINs
 
 A real Renault Zoe had a valid VIN check digit, yet position 10 gave 2006. A valid check digit is not proof the maker codes the year there, so VINs starting S to Z (Europe) never give a model year. Other non-North-American VINs still need a valid check digit.
+
+## 2026-12-15: More Zoe phase 2 battery data, and identification texts
+
+The phase 2 definition gains 25 read-only values and three identification texts (BIN, TIN, FIN) from CanZE's LBC_Fields.csv. Texts are new to the EV definitions (`texts`): the answer's bytes after the header, shown only when plain ASCII, so a binary answer is never passed off as a number. The battery's ID and its time since first power-up help with the "original battery?" question. Values CanZE marks as enums or bit flags (relays, interlock, balancing switches) are left out.
+

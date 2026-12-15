@@ -432,6 +432,12 @@ export interface EvCellStat {
   volts: number;
 }
 
+export interface EvTextValue {
+  key: string;
+  name: string;
+  value: string | null;
+}
+
 export interface EvBatteryReport {
   simulated: boolean;
   definition: string;
@@ -441,6 +447,7 @@ export interface EvBatteryReport {
   supported: boolean;
   reason: string | null;
   values: EvValue[];
+  texts?: EvTextValue[];
   cells: (number | null)[];
   lowest: EvCellStat | null;
   highest: EvCellStat | null;

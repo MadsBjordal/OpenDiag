@@ -688,6 +688,18 @@ fn ev_battery_of_the_simulated_zoe_phase_2() {
     assert_eq!(v("battery_km"), Some(73_110.0));
     assert_eq!(v("full_charges"), Some(287.0));
     assert_eq!(r.mileage.as_ref().unwrap().verdict, "match");
+    // The extras: identification texts and the battery controller's own values.
+    let text = |k: &str| r.texts.iter().find(|t| t.key == k).and_then(|t| t.value.clone());
+    assert_eq!(text("battery_id").as_deref(), Some("SIMBATTERY000000000000001"));
+    assert_eq!(text("functional_id").as_deref(), Some("SIMFIN01"));
+    assert_eq!(v("pack_age_min"), Some(2_400_000.0));
+    assert_eq!(v("dcr_charge"), Some(85.0));
+    assert_eq!(v("current"), Some(1.0));
+    assert_eq!(v("low_voltage"), Some(13.75));
+    assert_eq!(v("balancing_h"), Some(1_920.0));
+    assert!(v("available_kwh").unwrap() > 0.0);
+    // Every request was answered: no refusal notes.
+    assert!(!r.notes.iter().any(|n| n.contains("refused")), "{:?}", r.notes);
     // OBD works again afterwards.
     let s = e.live_read(&["speed".to_string()]).unwrap();
     assert!(s[0].value.is_some(), "{:?}", s[0].error);

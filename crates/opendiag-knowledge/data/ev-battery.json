@@ -331,6 +331,306 @@
           "offset": 0,
           "unit": "",
           "source": "LBC_Fields.csv 229211 Overall number of DC charge"
+        },
+        {
+          "key": "available_kwh",
+          "name": "Energy available now",
+          "ecu": "LBC",
+          "request": "2291C8",
+          "start_bit": 24,
+          "end_bit": 47,
+          "resolution": 0.001,
+          "offset": 0,
+          "unit": "kWh",
+          "source": "LBC_Fields.csv 2291C8 Available Energy (Wxx_avl_e)"
+        },
+        {
+          "key": "pack_age_min",
+          "name": "Time since the pack was first powered up",
+          "ecu": "LBC",
+          "request": "2291C1",
+          "start_bit": 24,
+          "end_bit": 47,
+          "resolution": 1,
+          "offset": 0,
+          "unit": "min",
+          "source": "LBC_Fields.csv 2291C1 Pack Time Life (since 1st power-up) (Wxx_abs_time_pack)"
+        },
+        {
+          "key": "soh_power_out",
+          "name": "State of Health (power out)",
+          "ecu": "LBC",
+          "request": "2291BC",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.1,
+          "offset": 0,
+          "unit": "%",
+          "source": "LBC_Fields.csv 2291BC Battery SOH (Available Power calculation) (Zxx_sohap)"
+        },
+        {
+          "key": "soh_power_regen",
+          "name": "State of Health (power in, regeneration)",
+          "ecu": "LBC",
+          "request": "2291BD",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.1,
+          "offset": 0,
+          "unit": "%",
+          "source": "LBC_Fields.csv 2291BD Battery SOH (Generated Power calculation) (Zxx_sohgp)"
+        },
+        {
+          "key": "dcr_charge",
+          "name": "Internal resistance (charging)",
+          "ecu": "LBC",
+          "request": "2291C6",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.25,
+          "offset": 0,
+          "unit": "mOhm",
+          "source": "LBC_Fields.csv 2291C6 DC resistance (charge direction) (Wxx_dcr_chg)"
+        },
+        {
+          "key": "dcr_discharge",
+          "name": "Internal resistance (driving)",
+          "ecu": "LBC",
+          "request": "2291C7",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.25,
+          "offset": 0,
+          "unit": "mOhm",
+          "source": "LBC_Fields.csv 2291C7 DC resistance (discharge direction) (Wxx_dcr_dchg)"
+        },
+        {
+          "key": "max_power_out",
+          "name": "Most power the battery allows now (driving)",
+          "ecu": "LBC",
+          "request": "22900F",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.01,
+          "offset": 0,
+          "unit": "kW",
+          "source": "LBC_Fields.csv 22900F Maximum Available Power (After Restriction) (Wxx_dchg_pw_lngtrm)"
+        },
+        {
+          "key": "max_power_regen",
+          "name": "Most power the battery accepts now (regeneration)",
+          "ecu": "LBC",
+          "request": "22900E",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.01,
+          "offset": 0,
+          "unit": "kW",
+          "source": "LBC_Fields.csv 22900E Maximum Generated Power (After Restriction) (Wxx_rgn_pw_lngtrm)"
+        },
+        {
+          "key": "max_power_charge",
+          "name": "Most charging power the battery accepts now",
+          "ecu": "LBC",
+          "request": "229018",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.01,
+          "offset": 0,
+          "unit": "kW",
+          "source": "LBC_Fields.csv 229018 Maximum Charge Power (after restriction) (Wxx_chg_pw)"
+        },
+        {
+          "key": "pack_v_lbc",
+          "name": "Pack voltage (battery controller)",
+          "ecu": "LBC",
+          "request": "229005",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.1,
+          "offset": 0,
+          "unit": "V",
+          "source": "LBC_Fields.csv 229005 Pack Voltage (CAN value) (Wxx_pack_v_out)"
+        },
+        {
+          "key": "current",
+          "name": "Battery current (minus = charging)",
+          "ecu": "LBC",
+          "request": "22900D",
+          "start_bit": 24,
+          "end_bit": 55,
+          "resolution": 0.025,
+          "offset": 48000,
+          "unit": "A",
+          "source": "LBC_Fields.csv 22900D Instant Current of Battery (CAN value) (Wxx_bat_i_10ms_out)"
+        },
+        {
+          "key": "soc_real",
+          "name": "State of charge (real, battery controller)",
+          "ecu": "LBC",
+          "request": "229001",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.01,
+          "offset": 300,
+          "unit": "%",
+          "source": "LBC_Fields.csv 229001 Battery SOC (Zxx_bsoc_avg)"
+        },
+        {
+          "key": "soc_min",
+          "name": "Lowest cell state of charge",
+          "ecu": "LBC",
+          "request": "2291B9",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.01,
+          "offset": 300,
+          "unit": "%",
+          "source": "LBC_Fields.csv 2291B9 Battery SOC min (Zxx_bsoc_min)"
+        },
+        {
+          "key": "soc_max",
+          "name": "Highest cell state of charge",
+          "ecu": "LBC",
+          "request": "2291BA",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.01,
+          "offset": 300,
+          "unit": "%",
+          "source": "LBC_Fields.csv 2291BA Battery SOC max (Zxx_bsoc_max)"
+        },
+        {
+          "key": "temp_min",
+          "name": "Lowest battery temperature",
+          "ecu": "LBC",
+          "request": "229013",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.0625,
+          "offset": 640,
+          "unit": "°C",
+          "source": "LBC_Fields.csv 229013 Minimum Temperature (Wxx_temp_min)"
+        },
+        {
+          "key": "temp_max",
+          "name": "Highest battery temperature",
+          "ecu": "LBC",
+          "request": "229014",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.0625,
+          "offset": 640,
+          "unit": "°C",
+          "source": "LBC_Fields.csv 229014 Maximum Temperature (Wxx_temp_max)"
+        },
+        {
+          "key": "cooling_temp",
+          "name": "Cooling temperature",
+          "ecu": "LBC",
+          "request": "2291CD",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.0625,
+          "offset": 640,
+          "unit": "°C",
+          "source": "LBC_Fields.csv 2291CD Cooling temperature (Wxx_raw_temp_1)"
+        },
+        {
+          "key": "board_temp",
+          "name": "Battery controller board temperature",
+          "ecu": "LBC",
+          "request": "2291B7",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.0625,
+          "offset": 640,
+          "unit": "°C",
+          "source": "LBC_Fields.csv 2291B7 Board temperature (Main CPU) (Wxx_raw_cpu_temp)"
+        },
+        {
+          "key": "low_voltage",
+          "name": "12 V supply at the battery controller",
+          "ecu": "LBC",
+          "request": "229011",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 0.0009765625,
+          "offset": 0,
+          "unit": "V",
+          "source": "LBC_Fields.csv 229011 Low Voltage Supply (Wxx_raw_14v_mes)"
+        },
+        {
+          "key": "kwh_out_cs",
+          "name": "Energy taken out since new (CS mode)",
+          "ecu": "LBC",
+          "request": "229244",
+          "start_bit": 24,
+          "end_bit": 55,
+          "resolution": 0.001,
+          "offset": 0,
+          "unit": "kWh",
+          "source": "LBC_Fields.csv 229244 Cumulated energy in discharge: CS mode (Zxx_kwh_dch_cs)"
+        },
+        {
+          "key": "kwh_regen_cd",
+          "name": "Energy put back by regeneration since new (CD mode)",
+          "ecu": "LBC",
+          "request": "229247",
+          "start_bit": 24,
+          "end_bit": 55,
+          "resolution": 0.001,
+          "offset": 0,
+          "unit": "kWh",
+          "source": "LBC_Fields.csv 229247 Cumulated energy in regen: CD mode (Zxx_kwh_rgn_cd)"
+        },
+        {
+          "key": "kwh_regen_cs",
+          "name": "Energy put back by regeneration since new (CS mode)",
+          "ecu": "LBC",
+          "request": "229246",
+          "start_bit": 24,
+          "end_bit": 55,
+          "resolution": 0.001,
+          "offset": 0,
+          "unit": "kWh",
+          "source": "LBC_Fields.csv 229246 Cumulated energy in regen: CS mode (Zxx_kwh_rgn_cs)"
+        },
+        {
+          "key": "external_charges",
+          "name": "External charges",
+          "ecu": "LBC",
+          "request": "229212",
+          "start_bit": 24,
+          "end_bit": 39,
+          "resolution": 1,
+          "offset": 0,
+          "unit": "",
+          "source": "LBC_Fields.csv 229212 Overall number of external charge (Zxx_ext_chg_ctr)"
+        },
+        {
+          "key": "balanced_ah",
+          "name": "Charge moved by cell balancing since new",
+          "ecu": "LBC",
+          "request": "22924F",
+          "start_bit": 24,
+          "end_bit": 55,
+          "resolution": 0.0009765625,
+          "offset": 0,
+          "unit": "Ah",
+          "source": "LBC_Fields.csv 22924F Total cumulated capacity balanced (Zxx_bal_chg_tot); CanZE's offset -2147483648 given as 0, as for the other signed fields"
+        },
+        {
+          "key": "balancing_h",
+          "name": "Time spent balancing cells since new",
+          "ecu": "LBC",
+          "request": "229250",
+          "start_bit": 24,
+          "end_bit": 55,
+          "resolution": 0.0009765625,
+          "offset": 0,
+          "unit": "h",
+          "source": "LBC_Fields.csv 229250 Total balancing time (Zxx_bal_time_tot); offset as above"
         }
       ],
       "cells": {
@@ -943,7 +1243,30 @@
         "offset": 640,
         "unit": "°C",
         "source": "_Fields.csv: 7bb.6104.32 … 7bb.6104.296 Cell 1 … 12 Temperature → LBC 229131 … 22913C"
-      }
+      },
+      "texts": [
+        {
+          "key": "battery_id",
+          "name": "Battery Identification Number (BIN)",
+          "ecu": "LBC",
+          "request": "22901B",
+          "source": "LBC_Fields.csv 22901B Battery Identification Number (BIN), 25 characters"
+        },
+        {
+          "key": "traceability_id",
+          "name": "Traceability Identification Number (TIN)",
+          "ecu": "LBC",
+          "request": "22901C",
+          "source": "LBC_Fields.csv 22901C Traceability Identification Number (TIN), 19 characters"
+        },
+        {
+          "key": "functional_id",
+          "name": "Functional Identification Number (FIN)",
+          "ecu": "LBC",
+          "request": "22901D",
+          "source": "LBC_Fields.csv 22901D Functional Identification Number (FIN), 8 characters"
+        }
+      ]
     }
   ]
 }

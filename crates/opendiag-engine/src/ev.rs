@@ -21,6 +21,14 @@ pub struct EvValue {
     pub unit: String,
 }
 
+/// An identification text from a control unit (e.g. the battery's number).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EvTextValue {
+    pub key: String,
+    pub name: String,
+    pub value: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EvCellStat {
     pub cell: u16,
@@ -39,6 +47,9 @@ pub struct EvBatteryReport {
     pub supported: bool,
     pub reason: Option<String>,
     pub values: Vec<EvValue>,
+    /// Identification texts (battery number and the like).
+    #[serde(default)]
+    pub texts: Vec<EvTextValue>,
     /// Cell voltages, cell 1 first; `None` = not read.
     pub cells: Vec<Option<f64>>,
     pub lowest: Option<EvCellStat>,
@@ -241,6 +252,7 @@ impl Engine {
             supported: false,
             reason: None,
             values: vec![],
+            texts: vec![],
             cells: vec![],
             lowest: None,
             highest: None,
@@ -343,6 +355,15 @@ impl Engine {
                 name: f.name.clone(),
                 value,
                 unit: f.unit.clone(),
+            });
+        }
+        for t in &def.texts {
+            // Response header: 0x62 + 2-byte data id (UDS) or 0x61 + 1 byte (KWP).
+            let header = if t.request.starts_with("22") { 3 } else { 2 };
+            r.texts.push(EvTextValue {
+                key: t.key.clone(),
+                name: t.name.clone(),
+                value: get(&t.ecu, &t.request).and_then(|d| ev::text_of(d, header)),
             });
         }
         let total: u16 = def.cells.groups.iter().map(|g| g.count).sum();
