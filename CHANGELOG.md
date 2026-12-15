@@ -9,6 +9,10 @@ Statuses such as "not hardware-verified" are explained in
 
 ## Unreleased
 
+Nothing yet.
+
+## Test build 15 (2026-12-15)
+
 ### Added
 - **EV battery: "Original battery?"** compares the car's odometer with the km the battery itself has recorded. A battery with far fewer km than the car was most likely fitted later (replaced or upgraded). It also shows the battery's average use per 100 km. Not yet tried on a real car.
 
