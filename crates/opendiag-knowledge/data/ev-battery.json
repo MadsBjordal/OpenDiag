@@ -13,7 +13,7 @@
         "to": 2019
       },
       "protocol": "can11_500",
-      "status": "not_hardware_verified",
+      "status": "implemented_tested",
       "provenance": {
         "kind": "community_research",
         "source": "CanZE (The CanZE Team): app/src/main/assets/ZOE/_Ecus.csv, _Fields.csv and LBC_Fields.csv; read the same way as CanZE (bits counted from the first byte of the answer, value = (raw - offset) x resolution)",

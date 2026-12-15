@@ -9,7 +9,8 @@ Statuses such as "not hardware-verified" are explained in
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+- **EV battery: the Renault Zoe phase 1 reading is confirmed on a real car** (a first-generation Zoe, read directly because it does not answer OBD-II). The page now says so. The phase 2 core readings were confirmed earlier on another real Zoe.
 
 ## Test build 22 (2026-12-15)
 

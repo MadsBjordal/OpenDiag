@@ -476,6 +476,7 @@ export default function EvBattery() {
           <p className="small muted">
             {t('Data definitions from the CanZE project (GPL-3.0-or-later): {url}', { url: report.source_url })}
             {report.status === 'not_hardware_verified' && <> · {t('Not yet confirmed on a real car with OpenDiag.')}</>}
+            {report.status === 'implemented_tested' && <> · {t('Confirmed on a real car with OpenDiag.')}</>}
           </p>
         </>
       )}
