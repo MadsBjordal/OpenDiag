@@ -52,6 +52,10 @@ pub struct EvBatteryReport {
     /// The car's odometer against the battery's own km counter.
     #[serde(default)]
     pub mileage: Option<EvMileage>,
+    /// Without a battery km counter: the battery's lifetime energy against the
+    /// car's odometer.
+    #[serde(default)]
+    pub energy_check: Option<EvEnergyCheck>,
     pub notes: Vec<String>,
     pub at_ms: i64,
 }
@@ -71,6 +75,49 @@ pub struct EvMileage {
     pub verdict: String,
     /// Energy through the battery per 100 km of the battery's own km.
     pub kwh_per_100km: Option<f64>,
+}
+
+/// The battery's lifetime discharged energy against the car's odometer, for
+/// batteries without a usable km counter (Zoe phase 2). A battery that has
+/// given far too little energy for the car's km was most likely fitted later.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EvEnergyCheck {
+    pub car_km: f64,
+    pub battery_kwh: f64,
+    /// Battery energy per 100 km of the car's odometer.
+    pub kwh_per_100km: f64,
+    /// "match", "battery_younger", "unclear" or "high".
+    pub verdict: String,
+    /// Km the battery's energy covers at 25 and at 13 kWh per 100 km.
+    pub battery_km_low: f64,
+    pub battery_km_high: f64,
+}
+
+/// Electric cars use roughly 13–25 kWh per 100 km at the battery (heating and
+/// motorway at the top). Below 10 the battery cannot have done the car's km;
+/// 10–12 is unclear; above 30 is unusual (the counter may count differently).
+pub fn energy_check(car_km: f64, battery_kwh: f64) -> Option<EvEnergyCheck> {
+    if !((1_000.0..KM_LIMIT).contains(&car_km) && battery_kwh > 0.0) {
+        return None;
+    }
+    let per100 = battery_kwh / car_km * 100.0;
+    let verdict = if per100 < 10.0 {
+        "battery_younger"
+    } else if per100 < 12.0 {
+        "unclear"
+    } else if per100 <= 30.0 {
+        "match"
+    } else {
+        "high"
+    };
+    Some(EvEnergyCheck {
+        car_km,
+        battery_kwh,
+        kwh_per_100km: (per100 * 10.0).round() / 10.0,
+        verdict: verdict.into(),
+        battery_km_low: (battery_kwh / 25.0).round() * 100.0,
+        battery_km_high: (battery_kwh / 13.0).round() * 100.0,
+    })
 }
 
 /// Counters above this are read errors, not distances.
@@ -202,6 +249,7 @@ impl Engine {
             pack_volts: None,
             temperatures: vec![],
             mileage: None,
+            energy_check: None,
             notes: vec![],
             at_ms: chrono::Utc::now().timestamp_millis(),
         };
@@ -372,6 +420,10 @@ impl Engine {
             }
         }
         let val = |k: &str| r.values.iter().find(|v| v.key == k).and_then(|v| v.value);
+        if let (Some(car), None, Some(kwh)) = (val("car_km"), val("battery_km"), val("battery_kwh"))
+        {
+            r.energy_check = energy_check(car, kwh);
+        }
         if let (Some(car), Some(bat)) = (val("car_km"), val("battery_km")) {
             r.mileage = compare_mileage(car, bat, val("battery_kwh"));
             if r.mileage.is_none() {
@@ -395,7 +447,27 @@ impl Engine {
 
 #[cfg(test)]
 mod tests {
-    use super::compare_mileage;
+    use super::{compare_mileage, energy_check};
+
+    #[test]
+    fn energy_verdicts() {
+        // 11,584 kWh over 73,000 km = 15.9 kWh/100 km: plausible for one battery.
+        let e = energy_check(73_000.0, 11_584.0).unwrap();
+        assert_eq!(e.verdict, "match");
+        assert_eq!(e.kwh_per_100km, 15.9);
+        assert_eq!(e.battery_km_low, 46_300.0);
+        assert_eq!(e.battery_km_high, 89_100.0);
+        assert_eq!(
+            energy_check(150_000.0, 11_584.0).unwrap().verdict,
+            "battery_younger"
+        );
+        assert_eq!(
+            energy_check(105_000.0, 11_584.0).unwrap().verdict,
+            "unclear"
+        );
+        assert_eq!(energy_check(30_000.0, 11_584.0).unwrap().verdict, "high");
+        assert!(energy_check(500.0, 100.0).is_none());
+    }
 
     #[test]
     fn mileage_verdicts() {

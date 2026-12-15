@@ -9,7 +9,12 @@ Statuses such as "not hardware-verified" are explained in
 
 ## Unreleased
 
-Nothing yet.
+### Added
+- **EV battery: "Original battery?" on batteries without their own km** (such as the Zoe phase 2): compares the energy the battery has given since new with the car's odometer. Far too little energy for the km means the battery was most likely fitted later. The car's odometer is shown either way.
+
+### Fixed
+- **EV battery: Save as JSON** now says where the file was saved (Documents\OpenDiag on Windows) and gives each save its own name with date and time, instead of silently overwriting the last one.
+- Rows the battery does not report (such as fast charges on some batteries) are left out instead of showing "–".
 
 ## Test build 17 (2026-12-15)
 

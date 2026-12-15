@@ -449,8 +449,18 @@ export interface EvBatteryReport {
   pack_volts: number | null;
   temperatures: (number | null)[];
   mileage?: EvMileage | null;
+  energy_check?: EvEnergyCheck | null;
   notes: string[];
   at_ms: number;
+}
+
+export interface EvEnergyCheck {
+  car_km: number;
+  battery_kwh: number;
+  kwh_per_100km: number;
+  verdict: 'match' | 'battery_younger' | 'unclear' | 'high';
+  battery_km_low: number;
+  battery_km_high: number;
 }
 
 export interface EvMileage {

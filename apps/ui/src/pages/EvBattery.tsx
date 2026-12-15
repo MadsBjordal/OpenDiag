@@ -3,7 +3,7 @@ import { call, saveFile, textFile } from '../api';
 import { ErrorBox, SimBanner } from '../components';
 import { t } from '../i18n';
 import { useApp } from '../state';
-import type { EvBatteryReport, EvMileage } from '../types';
+import type { EvBatteryReport, EvEnergyCheck, EvMileage } from '../types';
 
 const REFRESH_MS = 5000;
 const PER_ROW = 12;
@@ -41,6 +41,60 @@ function mileageVerdict(m: EvMileage): [string, string] {
   ];
 }
 
+function energyVerdict(e: EvEnergyCheck): [string, string] {
+  switch (e.verdict) {
+    case 'match':
+      return ['ok', t('The energy the battery has given fits the km on the odometer: nothing suggests the battery was fitted later.')];
+    case 'battery_younger':
+      return ['warn', t('The battery has given far too little energy for the km on the odometer: most likely it was fitted later (replaced or upgraded).')];
+    case 'unclear':
+      return ['warn', t('The battery has given rather little energy for the km on the odometer: it may have been fitted later, or the car has been driven very gently.')];
+    default:
+      return ['warn', t('The battery has given more energy than usual for these km: it may have come from a car that had driven further, or its counter works differently.')];
+  }
+}
+
+/** Without a battery km counter: lifetime energy against the odometer. */
+function EnergyCheck({ report }: { report: EvBatteryReport }) {
+  const car = report.values.find((v) => v.key === 'car_km')?.value ?? null;
+  const e = report.energy_check;
+  if (!e) {
+    return (
+      <>
+        {car !== null && (
+          <dl className="kv">
+            <dt>{t('Car odometer (vehicle controller)')}</dt>
+            <dd>{km(car)}</dd>
+          </dl>
+        )}
+        <p className="muted">{t("The car's odometer and the battery's km or energy could not both be read, so they cannot be compared.")}</p>
+      </>
+    );
+  }
+  return (
+    <>
+      <dl className="kv">
+        <dt>{t('Car odometer (vehicle controller)')}</dt>
+        <dd>{km(e.car_km)}</dd>
+        <dt>{t('Energy taken out of the battery since new')}</dt>
+        <dd>{Math.round(e.battery_kwh).toLocaleString()} kWh</dd>
+        <dt>{t('Per 100 km of the odometer')}</dt>
+        <dd>{t('{v} kWh', { v: e.kwh_per_100km.toFixed(1) })}</dd>
+        <dt>{t("Driving the battery's energy covers")}</dt>
+        <dd>{t('about {a} to {b}', { a: km(e.battery_km_low), b: km(e.battery_km_high) })}</dd>
+      </dl>
+      <div className={`banner ${energyVerdict(e)[0]}`} style={{ marginTop: 10 }}>
+        {energyVerdict(e)[1]}
+      </div>
+      <p className="small muted">
+        {t(
+          "This battery does not report usable km of its own, so its lifetime energy is compared with the odometer instead. Electric cars use roughly 13 to 25 kWh per 100 km at the battery; far below that, the battery cannot have done all the car's km. An estimate, not proof.",
+        )}
+      </p>
+    </>
+  );
+}
+
 export default function EvBattery() {
   const { summary, go } = useApp();
   const [defs, setDefs] = useState<[string, string][]>([]);
@@ -49,6 +103,7 @@ export default function EvBattery() {
   const [busy, setBusy] = useState(false);
   const [watch, setWatch] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [saved, setSaved] = useState<string | null>(null);
 
   useEffect(() => {
     call<[string, string][]>('ev_definitions')
@@ -115,6 +170,18 @@ export default function EvBattery() {
     return 'var(--surface)';
   };
   const json = () => JSON.stringify(report, null, 2);
+  // Each save gets its own name (date and time), and the page says where it went.
+  const save = async () => {
+    try {
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      const name = `opendiag-ev-battery-${stamp}${report?.simulated ? '-SIMULATED' : ''}.json`;
+      setSaved(await saveFile(textFile(name, json())));
+      setError(null);
+    } catch (e) {
+      setSaved(null);
+      setError(e);
+    }
+  };
   const tile = (label: string, val: string, sub?: string) => (
     <div className="gauge">
       <div className="small muted">{label}</div>
@@ -155,11 +222,12 @@ export default function EvBattery() {
           {watch ? t('Stop') : t('Keep reading every {s} seconds', { s: REFRESH_MS / 1000 })}
         </button>
         {report?.supported && (
-          <button className="btn ghost" onClick={() => saveFile(textFile('opendiag-ev-battery.json', json()))}>
+          <button className="btn ghost" onClick={save}>
             {t('Save as JSON')}
           </button>
         )}
       </div>
+      {saved && <div className="banner ok">{t('Saved: {f}', { f: saved })}</div>}
       <ErrorBox error={error} />
       {report && !report.supported && <div className="banner warn">{t(report.reason ?? 'The battery controller did not answer.')}</div>}
 
@@ -258,7 +326,7 @@ export default function EvBattery() {
                 </p>
               </>
             ) : (
-              <p className="muted">{t("The car's odometer and the battery's km could not both be read, so they cannot be compared.")}</p>
+              <EnergyCheck report={report} />
             )}
           </div>
 
@@ -282,20 +350,20 @@ export default function EvBattery() {
               <h2>{t('Battery history')}</h2>
               <dl className="kv">
                 <dt>{t('Battery mileage')}</dt>
-                <dd>{fmt(value('battery_km')?.value)} km</dd>
+                <dd>{value('battery_km')?.value != null ? km(value('battery_km')!.value!) : t('not reported by this battery')}</dd>
                 <dt>{t(value('battery_kwh')?.name ?? 'Energy through the battery since new')}</dt>
                 <dd>{fmt(value('battery_kwh')?.value)} kWh</dd>
                 <dt>{t('Full charges')}</dt>
                 <dd>{fmt(value('full_charges')?.value)}</dd>
                 <dt>{t('Partial charges')}</dt>
                 <dd>{fmt(value('partial_charges')?.value)}</dd>
-                {value('dc_charges') && (
+                {value('dc_charges')?.value != null && (
                   <>
                     <dt>{t('Fast (DC) charges')}</dt>
                     <dd>{fmt(value('dc_charges')?.value)}</dd>
                   </>
                 )}
-                {value('kwh_charged') && (
+                {value('kwh_charged')?.value != null && (
                   <>
                     <dt>{t('Energy charged into the battery since new')}</dt>
                     <dd>{fmt(value('kwh_charged')?.value)} kWh</dd>
