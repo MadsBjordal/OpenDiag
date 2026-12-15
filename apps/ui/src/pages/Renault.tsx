@@ -3,6 +3,7 @@ import { call, saveFile, textFile } from '../api';
 import { ErrorBox, Modal, SimBanner, useAction } from '../components';
 import { t } from '../i18n';
 import { detectRenault, renaultCars, scanRenault } from '../renaultScan';
+import { englishHint, matches } from '../renaultSearch';
 import { useApp } from '../state';
 import type { RenaultCarInfo, RenaultEcuResult, RenaultFieldInfo, RenaultReadResult, RenaultScan, RenaultValue } from '../types';
 
@@ -268,10 +269,7 @@ function LiveValues({ car, sessions, onSessions }: { car: RenaultCarInfo; sessio
     setFields([]);
   }, [car.id]);
 
-  const shown = useMemo(() => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return fields.filter((f) => words.every((w) => f.name.toLowerCase().includes(w) || f.request.toLowerCase().includes(w)));
-  }, [fields, q]);
+  const shown = useMemo(() => fields.filter((f) => matches(q, f.name, f.request)), [fields, q]);
 
   const read = useAction(async (requests: string[], s: boolean) => {
     stopRef.current = false;
@@ -326,7 +324,7 @@ function LiveValues({ car, sessions, onSessions }: { car: RenaultCarInfo; sessio
               </option>
             ))}
         </select>
-        {unit && <input type="search" placeholder={t('Search values…')} value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 300 }} />}
+        {unit && <input type="search" placeholder={t('Search in English or French…')} value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 300 }} />}
       </div>
       {unit && (
         <>
@@ -382,7 +380,10 @@ function LiveValues({ car, sessions, onSessions }: { car: RenaultCarInfo; sessio
                       <td>
                         <input type="checkbox" aria-label={f.name} checked={picked.has(k)} onChange={() => toggle(k)} />
                       </td>
-                      <td>{f.name}</td>
+                      <td>
+                        {f.name}
+                        {englishHint(f.name) && <div className="small muted">≈ {englishHint(f.name)}</div>}
+                      </td>
                       <td className="mono">{v ? v.value : ''}</td>
                       <td className="mono muted">{f.request}</td>
                     </tr>
