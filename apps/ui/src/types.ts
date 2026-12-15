@@ -135,6 +135,7 @@ export interface VinInfo {
   wmi: string;
   manufacturer: string | null;
   model_years: number[];
+  model_year_note?: string | null;
   warnings: string[];
 }
 

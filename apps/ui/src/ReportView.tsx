@@ -62,7 +62,7 @@ export function ReportView({ report }: { report: Report }) {
             items={[
               [t('VIN'), v.vin ? <span className="mono">{v.vin.vin}</span> : t('not reported')],
               [t('Make (from VIN)'), v.vin?.manufacturer ?? t('unknown')],
-              [t('Model year (from VIN)'), v.vin?.model_years.length ? v.vin.model_years.join(t(' or ')) : '—'],
+              [t('Model year (from VIN)'), v.vin?.model_years.length ? v.vin.model_years.join(t(' or ')) : v.vin?.model_year_note ? t('not in the VIN') : '—'],
               [t('OBD standard'), v.obd_standard ?? '—'],
               [t('Fuel'), v.fuel_type ?? '—'],
             ]}

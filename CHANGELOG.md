@@ -9,7 +9,8 @@ Statuses such as "not hardware-verified" are explained in
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+- **Model year from the VIN** is no longer guessed where the VIN does not contain one: European makers such as Renault often use that character for something else, so the report now says "not in the VIN" instead of "2006 or 2036". Where the VIN does carry a year, impossible future years are left out, so usually only one year is shown.
 
 ## Test build 15 (2026-12-15)
 

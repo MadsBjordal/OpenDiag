@@ -139,3 +139,13 @@ as proof. Counters over 2,000,000 km are treated as read errors (Car Scanner
 showed 16,757,605 km on one Zoe) and not compared. CanZE's per-unit file puts
 battery mileage at bits 88–119 and its summary file at 96–119; they agree
 whenever the km fit in 24 bits, so 96–119 stays.
+
+## Model year only where the VIN carries one (2026-12-15)
+
+ISO 3779 makes the model year (10th character) optional; only North American
+rules (49 CFR 565) require it, with the check digit. A real Renault VIN was
+shown as "2006 or 2036". `vin::model_years_of` now gives a year only for
+North American VINs (first character 1–5) or VINs with a valid check digit,
+otherwise "not in the VIN". Of the two years a code can mean, years more than
+one year ahead are dropped, and on North American VINs a letter in position 7
+means 2010 or later, a digit 2009 or earlier.

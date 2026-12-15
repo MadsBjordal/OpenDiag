@@ -57,8 +57,12 @@ pub struct VinInfo {
     pub check_digit_ok: Option<bool>,
     pub wmi: String,
     pub manufacturer: Option<String>,
-    /// Possible model years (position 10 repeats every 30 years).
+    /// Possible model years (position 10 repeats every 30 years). Empty when
+    /// the VIN does not carry a model year (see `model_year_note`).
     pub model_years: Vec<u16>,
+    /// Why no (or more than one) model year is given.
+    #[serde(default)]
+    pub model_year_note: Option<String>,
     pub warnings: Vec<String>,
 }
 
@@ -101,6 +105,65 @@ fn model_years(code: char) -> Vec<u16> {
         Some(i) => vec![1980 + i as u16, 2010 + i as u16],
         None => Vec::new(),
     }
+}
+
+/// The calendar year now (UTC), from the system clock.
+fn this_year() -> u16 {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    // Days to a civil year (proleptic Gregorian), good for any date after 1970.
+    let days = (secs / 86_400) as i64 + 719_468;
+    let era = days.div_euclid(146_097);
+    let doe = days - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(month <= 2)) as u16
+}
+
+/// Model years from position 10, only where the VIN is known to carry one.
+///
+/// ISO 3779 makes the model year optional; North American rules (49 CFR 565)
+/// make it mandatory, together with the check digit. Many European makers
+/// (Renault, VW, Mercedes, ...) use position 10 for something else, so outside
+/// North America it is trusted only when the check digit is valid (a sign the
+/// maker follows the North American layout). Of the two years a code can mean,
+/// years more than one year ahead are dropped; for North American cars a
+/// letter in position 7 means 2010 or later and a digit 2009 or earlier.
+fn model_years_of(vin: &str, check_digit_ok: Option<bool>, now: u16) -> (Vec<u16>, Option<String>) {
+    let c: Vec<char> = vin.chars().collect();
+    let north_america = matches!(c[0], '1'..='5');
+    if !north_america && check_digit_ok != Some(true) {
+        return (
+            Vec::new(),
+            Some(
+                "Not in this VIN: outside North America makers do not have to code the model year, \
+                 and many European makers use the 10th character for something else."
+                    .into(),
+            ),
+        );
+    }
+    let mut years = model_years(c[9]);
+    if north_america {
+        if c[6].is_ascii_alphabetic() {
+            years.retain(|y| *y >= 2010);
+        } else {
+            years.retain(|y| *y < 2010);
+        }
+        if years.is_empty() {
+            years = model_years(c[9]);
+        }
+    }
+    years.retain(|y| *y <= now + 1);
+    let note = match years.len() {
+        0 => Some("The 10th character is not a model year code.".to_string()),
+        1 => None,
+        _ => Some("The 10th character repeats every 30 years, so both are possible.".to_string()),
+    };
+    (years, note)
 }
 
 /// World manufacturer identifiers (first 3 VIN characters) for common makes.
@@ -178,10 +241,10 @@ pub fn decode(vin: &str) -> VinInfo {
         .iter()
         .find(|(w, _)| *w == wmi)
         .map(|(_, m)| m.to_string());
-    let model_years = if valid_format {
-        model_years(vin.chars().nth(9).unwrap_or('0'))
+    let (model_years, model_year_note) = if valid_format {
+        model_years_of(&vin, check_digit_ok, this_year())
     } else {
-        Vec::new()
+        (Vec::new(), None)
     };
     VinInfo {
         vin,
@@ -190,6 +253,7 @@ pub fn decode(vin: &str) -> VinInfo {
         wmi,
         manufacturer,
         model_years,
+        model_year_note,
         warnings,
     }
 }
@@ -205,7 +269,29 @@ mod tests {
         let i = decode("1M8GDM9AXKP042788");
         assert!(i.valid_format);
         assert_eq!(i.check_digit_ok, Some(true));
-        assert_eq!(i.model_years, vec![1989, 2019]);
+        // A digit in position 7 on a North American VIN: 2009 or earlier.
+        assert_eq!(i.model_years, vec![1989]);
+    }
+
+    #[test]
+    fn model_year_rules() {
+        // European maker without a valid check digit: position 10 is not a year
+        // (made-up VIN in Renault's layout).
+        let r = decode("VF1AG000X66000001");
+        assert_eq!(r.check_digit_ok, Some(false));
+        assert!(r.model_years.is_empty());
+        assert!(r.model_year_note.is_some());
+        // Years more than one year ahead are dropped.
+        let (y, note) = model_years_of("JHMZZZZZZ6Z000000", Some(true), 2026);
+        assert_eq!(y, vec![2006]);
+        assert!(note.is_none());
+        let (y, note) = model_years_of("JHMZZZZZZAZ000000", Some(true), 2026);
+        assert_eq!(y, vec![1980, 2010]);
+        assert!(note.is_some());
+        // North America: a digit in position 7 means 2009 or earlier.
+        let (y, _) = model_years_of("1HGCM8263AZ000000", None, 2026);
+        assert_eq!(y, vec![1980]);
+        assert!(this_year() >= 2024);
     }
 
     #[test]
