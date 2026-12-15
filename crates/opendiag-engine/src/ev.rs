@@ -99,9 +99,15 @@ impl Engine {
             notes: vec![],
             at_ms: chrono::Utc::now().timestamp_millis(),
         };
-        if c.drv.protocol() != Some(ObdProtocol::Can11_500) {
+        // The battery units use 11-bit identifiers at 500 kbaud; a car whose OBD
+        // answers on 29 bit at the same speed (the Zoe does) is fine: the adapter
+        // switches for these requests and back afterwards.
+        if !matches!(
+            c.drv.protocol(),
+            Some(ObdProtocol::Can11_500 | ObdProtocol::Can29_500)
+        ) {
             r.reason = Some(format!(
-                "The car is connected over {}. {} answers on CAN (11 bit, 500 kbaud) only, so this is probably another car.",
+                "The car is connected over {}. {} answers on CAN at 500 kbaud only, so this is probably another car.",
                 c.drv.protocol().map(|p| p.label().to_string()).unwrap_or_else(|| "an unknown protocol".into()),
                 def.name
             ));

@@ -9,7 +9,8 @@ Statuses such as "not hardware-verified" are explained in
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+- **EV battery** now works on a Zoe whose OBD answers on 29-bit CAN (as the first real Zoe did): the adapter switches to 11 bit for the battery readings and back afterwards. Before, the page said it was probably another car.
 
 ## Test build 13 (2026-12-11)
 

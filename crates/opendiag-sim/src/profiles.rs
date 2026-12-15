@@ -301,10 +301,10 @@ pub fn zoe() -> VehicleProfile {
     VehicleProfile {
         id: "sim-zoe".into(),
         name: "SIMULATED Renault Zoe (phase 1, 41 kWh)".into(),
-        description: "Electric car on CAN (11 bit, 500 kbaud) with a Renault battery controller: 96 cells, one of them (cell 37) lower than the rest, SOH 88 %. Answers almost no standard OBD-II requests, like a real electric car.".into(),
+        description: "Electric car whose OBD answers on CAN 29 bit, 500 kbaud (as a real Zoe did), with a Renault battery controller on 11-bit identifiers: 96 cells, one of them (cell 37) lower than the rest, SOH 88 %. Answers almost no standard OBD-II requests, like a real electric car.".into(),
         kind: VehicleKind::Car,
         engine: Engine::Petrol,
-        protocol: ObdProtocol::Can11_500,
+        protocol: ObdProtocol::Can29_500,
         year: 2018,
         j1939: vec![],
         ev: Some(SimEvBattery {

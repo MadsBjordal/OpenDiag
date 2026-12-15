@@ -372,6 +372,10 @@ impl State {
                         self.header = (h != 0x7DF).then_some(h);
                         self.ok()
                     }
+                    Ok(h) if sh.len() == 10 => {
+                        self.header = (h != 0x18DB33F1).then_some(h);
+                        self.ok()
+                    }
                     _ => Some(vec!["?".into()]),
                 },
                 "CRA" => {
@@ -489,15 +493,22 @@ impl State {
         // Addressed to one control unit (AT SH): only the electric battery sim answers.
         if let Some(tx) = self.header {
             let mut lines = prefix;
+            // The battery units talk 11-bit CAN at 500 kbaud, also on a car whose
+            // OBD answers on 29 bit (the adapter is switched with AT SP 6).
+            let bus = self
+                .protocol_choice
+                .and_then(ObdProtocol::from_elm_number)
+                .unwrap_or(proto);
+            let same_speed = matches!(proto, ObdProtocol::Can11_500 | ObdProtocol::Can29_500);
             let answers = match &self.vehicle.profile.ev {
-                Some(b) if proto.is_can() => ev::answer(b, tx, req, t),
+                Some(b) if same_speed && bus == ObdProtocol::Can11_500 => ev::answer(b, tx, req, t),
                 _ => vec![],
             };
             let mut any = false;
             for (rx, msg) in answers {
                 if self.receive_filter.map(|f| f == rx).unwrap_or(true) {
                     any = true;
-                    lines.extend(self.format(rx, &msg, proto));
+                    lines.extend(self.format(rx, &msg, bus));
                 }
             }
             if !any {
@@ -508,6 +519,14 @@ impl State {
         let t = self.started.elapsed().as_secs_f64();
         let ecus = self.vehicle.profile.ecus.clone();
         let mut lines = prefix;
+        // Left on another protocol (e.g. after AT SP 6 on a 29-bit car): nobody answers.
+        if self
+            .protocol_choice
+            .is_some_and(|c| c != proto.elm_number())
+        {
+            lines.push("NO DATA".into());
+            return Some(lines);
+        }
         let mut any = false;
         for ecu in &ecus {
             for msg in self.ecu_answer(ecu, req, t) {

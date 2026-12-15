@@ -67,6 +67,9 @@ pub struct Elm327 {
     /// Set by [`Elm327::request_to`]: (request id, answer id); `None` = the
     /// OBD functional address 7DF.
     target: Option<(u32, u32)>,
+    /// Protocol to go back to after addressing an 11-bit unit on a car whose
+    /// OBD answers on 29-bit CAN at the same speed.
+    restore_protocol: Option<ObdProtocol>,
 }
 
 impl Elm327 {
@@ -89,6 +92,7 @@ impl Elm327 {
             redact_vin: true,
             j1939: false,
             target: None,
+            restore_protocol: None,
         };
         elm.note(format!("Opening {} ({:?})", info.name, info.kind));
         elm.initialise(info.simulated)?;
@@ -313,11 +317,20 @@ impl Elm327 {
         auth: Option<&Authorization>,
     ) -> Result<Vec<EcuMessage>, ElmError> {
         opendiag_safety::may_send(payload, auth).map_err(ElmError::Blocked)?;
-        let eleven_bit = matches!(
-            self.protocol,
-            Some(ObdProtocol::Can11_500) | Some(ObdProtocol::Can11_250)
-        );
-        if !eleven_bit || tx > 0x7FF || rx > 0x7FF {
+        // Same bus speed, other identifier length: switch the adapter to 11 bit
+        // for this unit (as CanZE does) and back afterwards in `untarget`.
+        let eleven = match self.protocol {
+            Some(ObdProtocol::Can29_500) => Some(ObdProtocol::Can11_500),
+            Some(ObdProtocol::Can29_250) => Some(ObdProtocol::Can11_250),
+            Some(p @ (ObdProtocol::Can11_500 | ObdProtocol::Can11_250)) => Some(p),
+            _ => None,
+        };
+        let Some(eleven) = eleven else {
+            return Err(ElmError::Unsupported(
+                "addressing a control unit needs a CAN connection".into(),
+            ));
+        };
+        if tx > 0x7FF || rx > 0x7FF {
             return Err(ElmError::Unsupported(
                 "addressing a control unit needs an 11-bit CAN connection".into(),
             ));
@@ -337,6 +350,17 @@ impl Elm327 {
             ];
             // Mark first, so a failure half-way is undone by the next OBD request.
             self.target = Some((tx, rx));
+            if self.protocol != Some(eleven) {
+                let sp = format!("ATSP{}", eleven.elm_number());
+                if !self.adapter_ok(&sp)? {
+                    let _ = self.untarget();
+                    return Err(ElmError::Unsupported(sp));
+                }
+                if self.restore_protocol.is_none() {
+                    self.restore_protocol = self.protocol;
+                }
+                self.protocol = Some(eleven);
+            }
             for cmd in cmds {
                 if !self.adapter_ok(&cmd)? {
                     let _ = self.untarget();
@@ -352,6 +376,17 @@ impl Elm327 {
         self.target = None;
         for cmd in ["ATCRA", "ATFCSM0", "ATSH7DF"] {
             self.adapter_ok(cmd)?;
+        }
+        if let Some(p) = self.restore_protocol.take() {
+            self.protocol = Some(p);
+            let sp = format!("ATSP{}", p.elm_number());
+            if !self.adapter_ok(&sp)? {
+                return Err(ElmError::Unsupported(sp));
+            }
+            // A 29-bit header for the OBD functional address.
+            if p.is_29bit() {
+                self.adapter_ok("ATSH18DB33F1")?;
+            }
         }
         Ok(())
     }

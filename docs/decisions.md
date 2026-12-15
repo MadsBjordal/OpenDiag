@@ -120,3 +120,11 @@ The definitions are data, so other cars can be added the same way, each with
 its source. Status: implemented, not hardware-verified (both Zoe batteries
 available to the owner for testing); the simulator profile "sim-zoe" has one
 weak cell.
+
+**Update 2026-12-15:** a real Zoe phase 1 answered OBD on CAN 29 bit,
+500 kbaud (modules 18DAF1DA/DB), while the battery units use 11-bit
+identifiers on the same bus. `request_to` now switches the adapter to the
+11-bit protocol at the same speed (ATSP6) for the targeted requests and back
+(ATSP7 + ATSH18DB33F1) in `untarget`, as CanZE does. The simulated Zoe now
+answers OBD on 29 bit and ignores OBD requests while the adapter is left on
+11 bit, so the engine test proves the switch back.
