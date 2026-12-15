@@ -9,6 +9,10 @@ Statuses such as "not hardware-verified" are explained in
 
 ## Unreleased
 
+Nothing yet.
+
+## Test build 24 (2026-12-15)
+
 ### Added
 - **Renault: whole car** (new page): reads every control unit of a Renault Zoe (phase 1 and 2), not only the engine and battery. It shows fault codes with their descriptions (failing now, confirmed, warning light), each unit's identification (part numbers, software, serial numbers) and live values per unit, with a search box. Save as JSON. It asks once before opening the read-only diagnostic sessions some units need. Unit definitions come from the CanZE project. Not yet confirmed on a real car.
 - **Buying a car** (new page): a checklist for a car you are thinking of buying, with a score from 0 to 100. "Read the car" ticks off what the car itself can tell (fault codes in every unit, VIN against the papers, kilometres against the advert, battery health, cell balance, 12 V voltage, self-tests); you answer the rest (charging, brakes, tyres, body, paperwork…) as Good, Concern, Problem or Skip. A failed VIN or kilometre check caps the score. Your answers stay on the device until you start a new check. Save as JSON.
