@@ -9,6 +9,10 @@ Statuses such as "not hardware-verified" are explained in
 
 ## Unreleased
 
+Nothing yet.
+
+## Test build 22 (2026-12-15)
+
 ### Fixed
 - **EV battery on cars that do not answer OBD-II** (such as the first Renault Zoe): connecting said "UNABLE TO CONNECT" and the battery could not be read. The EV battery page now talks to the battery directly even when the car does not answer standard OBD-II, and the Connection page offers "Read the battery" for electric cars.
 
