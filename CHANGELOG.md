@@ -9,6 +9,10 @@ Statuses such as "not hardware-verified" are explained in
 
 ## Unreleased
 
+Nothing yet.
+
+## Test build 25 (2026-12-15)
+
 ### Changed
 - **Renault: whole car, live values:** search in English or French. Typing "service" also finds Renault's French "Entretien" values, "odometer" finds "Odometre", and the other way round; accents do not matter. French value names get a short English hint underneath (for example "≈ service · oil change · days").
 
