@@ -9,6 +9,10 @@ Statuses such as "not hardware-verified" are explained in
 
 ## Unreleased
 
+Nothing yet.
+
+## Test build 26 (2026-12-16)
+
 ### Added
 - **Crash and safety check for the Renault Zoe** (part of "Scan all units" on Renault: whole car, and of "Read the car" on Buying a car). It reads what the car's own units remember about a crash (medium or violent), the high-voltage insulation (the car's own insulation alarm and the measured resistance) and the kilometres stored in several units, and explains each in plain words. Buying a car gets three new checks from it: crash memory, high-voltage insulation (an insulation fault caps the score) and kilometres agreeing between units. Not yet confirmed on a real car.
 
