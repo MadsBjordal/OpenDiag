@@ -3,6 +3,7 @@
 // Pure functions (no engine calls) so the rules are tested in buyCheck.test.ts.
 
 import { t } from './i18n';
+import type { CrashSummary } from './renaultCrash';
 import type { EvBatteryReport, Report, RenaultScan } from './types';
 
 export type Answer = 'good' | 'concern' | 'problem' | 'skip';
@@ -39,6 +40,8 @@ export interface Evidence {
   paperVin?: string;
   /** Kilometres in the advert or on the papers. */
   advertKm?: number | null;
+  /** Crash and safety values of a Renault (renaultCrash.ts), summarised. */
+  crash?: CrashSummary | null;
 }
 
 /** Highest score when a critical check failed. */
@@ -131,6 +134,34 @@ export const ITEMS: CheckItem[] = [
     weight: 5,
     auto: true,
     kind: 'ev',
+  },
+  {
+    id: 'crash_memory',
+    group: 'From the car',
+    title: 'Crash memory',
+    how: 'Some control units remember a crash (medium or violent). Read automatically by Read the car.',
+    weight: 6,
+    auto: true,
+    kind: 'renault_ev',
+  },
+  {
+    id: 'hv_insulation',
+    group: 'From the car',
+    title: 'High-voltage insulation',
+    how: "The car checks that the high-voltage system is insulated from the body. After a crash this matters for safety: a fault means don't charge or drive until checked.",
+    weight: 8,
+    critical: true,
+    auto: true,
+    kind: 'renault_ev',
+  },
+  {
+    id: 'km_units',
+    group: 'From the car',
+    title: 'Kilometres agree between units',
+    how: 'Several units store the kilometres. A large difference means a unit was replaced or the kilometres were changed.',
+    weight: 5,
+    auto: true,
+    kind: 'renault_ev',
   },
   // Battery and charging
   {
@@ -377,6 +408,10 @@ export function autoResults(e: Evidence): Record<string, CheckResult> {
         ? { answer: 'good', detail: t('The energy the battery has delivered fits the car’s kilometres.') }
         : { answer: 'concern', detail: t('The energy the battery has delivered does not fit the car’s kilometres: ask for the battery’s history.') };
   }
+
+  if (e.crash?.crash) out.crash_memory = e.crash.crash;
+  if (e.crash?.insulation) out.hv_insulation = e.crash.insulation;
+  if (e.crash?.km) out.km_units = e.crash.km;
 
   return out;
 }

@@ -781,3 +781,15 @@ fn renault_phase_2_uses_the_extended_session_and_reads_values() {
 fn opendiag_engine_fields(car: &str, ecu: &str) -> Vec<crate::RenaultFieldInfo> {
     crate::renault_fields(car, ecu).unwrap()
 }
+
+#[test]
+fn renault_crash_and_insulation_values_decode() {
+    let (mut e, _) = engine(profiles::zoe_no_obd());
+    let reqs: Vec<String> = ["223419", "22341A", "22330C", "2233EE"].iter().map(|s| s.to_string()).collect();
+    let r = e.renault_read("zoe-ph1", "EVC", &reqs, true).unwrap();
+    let get = |n: &str| r.values.iter().find(|v| v.name.contains(n)).map(|v| (v.value.clone(), v.number));
+    assert_eq!(get("crash level 1").unwrap(), ("Memorized".to_string(), Some(1.0)));
+    assert_eq!(get("crash level 2").unwrap().1, Some(0.0));
+    assert_eq!(get("Insulation level").unwrap().0, "No InsulationFailure");
+    assert_eq!(get("Resistance insulation").unwrap().1, Some(1_500_000.0));
+}

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { call, saveFile, textFile } from '../api';
 import { ErrorBox, Modal, SimBanner, useAction } from '../components';
 import { t } from '../i18n';
-import { detectRenault, renaultCars, scanRenault } from '../renaultScan';
+import { type CrashReading, crashReadings, crashRequests, summarize } from '../renaultCrash';
+import { detectRenault, readCrashValues, renaultCars, scanRenault } from '../renaultScan';
 import { englishHint, matches } from '../renaultSearch';
 import { useApp } from '../state';
 import type { RenaultCarInfo, RenaultEcuResult, RenaultFieldInfo, RenaultReadResult, RenaultScan, RenaultValue } from '../types';
@@ -34,6 +35,55 @@ export function SessionQuestion({ onAnswer }: { onAnswer: (sessions: boolean | n
         </button>
       </div>
     </Modal>
+  );
+}
+
+const ANSWER_CHIP = { good: 'ok', concern: 'warn', problem: 'bad' } as const;
+
+/** The crash and high-voltage safety check: what the units remember about crashes, insulation, and the kilometres per unit. */
+export function CrashCard({ readings }: { readings: CrashReading[] }) {
+  const s = summarize(readings);
+  const rows: [string, { answer: 'good' | 'concern' | 'problem'; detail: string } | null][] = [
+    ['Crash memory', s.crash],
+    ['High-voltage insulation', s.insulation],
+    ['Kilometres in each unit', s.km],
+  ];
+  const read = readings.filter((r) => r.value);
+  return (
+    <div className="card" style={{ marginTop: 12 }}>
+      <h2 style={{ marginTop: 0 }}>{t('Crash and safety check')}</h2>
+      {rows.map(([title, r]) => (
+        <div key={title} style={{ marginTop: 8 }}>
+          <div className="row" style={{ gap: 8 }}>
+            <b>{t(title)}</b>
+            {r ? (
+              <span className={`chip ${ANSWER_CHIP[r.answer]}`}>{t(r.answer === 'good' ? 'Good' : r.answer === 'concern' ? 'Concern' : 'Problem')}</span>
+            ) : (
+              <span className="chip">{t('Not read')}</span>
+            )}
+          </div>
+          {r && <div className="small">{r.detail}</div>}
+        </div>
+      ))}
+      {read.length > 0 && (
+        <details style={{ marginTop: 8 }}>
+          <summary className="small">{t('Values read ({n})', { n: read.length })}</summary>
+          <dl className="kv small">
+            {read.map((r) => (
+              <div key={r.item.ecu + r.item.request + r.item.name} style={{ display: 'contents' }}>
+                <dt>{t(r.item.label)}</dt>
+                <dd className="mono">{r.value!.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
+      <p className="small muted">
+        {t(
+          "Read from the car's own memory; not yet confirmed on a real car with OpenDiag. A remembered crash does not say how well it was repaired, and no crash memory does not prove there was none.",
+        )}
+      </p>
+    </div>
   );
 }
 
@@ -103,6 +153,7 @@ export default function Renault() {
   const [saved, setSaved] = useState<string | null>(null);
   /** The person's answer to the session question, reused for live values. */
   const [sessions, setSessions] = useState<boolean | null>(null);
+  const [crash, setCrash] = useState<{ car: string; values: Record<string, RenaultValue[]> } | null>(null);
   const stopRef = useRef(false);
   const car = cars.find((c) => c.id === carId) ?? null;
 
@@ -125,6 +176,7 @@ export default function Renault() {
     if (!car) return;
     stopRef.current = false;
     setScan(null);
+    setCrash(null);
     setSaved(null);
     const s = await scanRenault(
       car,
@@ -135,13 +187,18 @@ export default function Renault() {
       },
       () => stopRef.current,
     );
+    if (!stopRef.current && Object.keys(crashRequests(car.id)).length > 0) {
+      setProgress({ done: car.ecus.length, total: car.ecus.length, unit: t('crash and safety check') });
+      const values = await readCrashValues(car.id, sessions, crashRequests(car.id));
+      setCrash({ car: car.id, values });
+    }
     setScan(s);
     setProgress(null);
   });
 
   const save = useAction(async () => {
     if (!scan) return;
-    setSaved(await saveFile(textFile(`opendiag-renault-${stamp()}${scan.simulated ? '-SIMULATED' : ''}.json`, JSON.stringify(scan, null, 2))));
+    setSaved(await saveFile(textFile(`opendiag-renault-${stamp()}${scan.simulated ? '-SIMULATED' : ''}.json`, JSON.stringify({ ...scan, crash_and_safety: crash }, null, 2))));
   });
 
   if (!summary) {
@@ -158,6 +215,7 @@ export default function Renault() {
     );
   }
 
+  const crashRead = crash ? crashReadings(crash.car, crash.values) : null;
   const shown = scan?.units ?? partial;
   const faults = shown.reduce((n, u) => n + u.dtcs.length, 0);
   const answered = shown.filter((u) => u.answered).length;
@@ -218,6 +276,7 @@ export default function Renault() {
           <p className="small">{progress.unit ? t('Reading {unit} ({n} of {total})…', { unit: progress.unit, n: progress.done + 1, total: progress.total }) : t('Finishing…')}</p>
         </div>
       )}
+      {crashRead && <CrashCard readings={crashRead} />}
       {shown.length > 0 && (
         <>
           <div className={`banner ${faults > 0 ? 'warn' : 'ok'}`}>{t('{a} of {n} units answered; {f} fault code(s) found.', { a: answered, n: shown.length, f: faults })}</div>

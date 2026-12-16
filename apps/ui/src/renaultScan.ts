@@ -1,6 +1,6 @@
 // The whole-car Renault scan, shared by the Renault page and the buying check.
 import { call } from './api';
-import type { RenaultCarInfo, RenaultEcuResult, RenaultScan } from './types';
+import type { RenaultCarInfo, RenaultEcuResult, RenaultReadResult, RenaultScan, RenaultValue } from './types';
 
 export async function renaultCars(): Promise<RenaultCarInfo[]> {
   return call<RenaultCarInfo[]>('renault_cars');
@@ -49,4 +49,17 @@ export async function scanRenault(
 /** Every fault found by a scan, with its unit. */
 export function renaultFaults(scan: RenaultScan) {
   return scan.units.flatMap((u) => u.dtcs.map((d) => ({ unit: u.name, ...d })));
+}
+
+/** Reads the crash and safety values (renaultCrash.ts) of every unit that has them. */
+export async function readCrashValues(car: string, sessions: boolean, requests: Record<string, string[]>): Promise<Record<string, RenaultValue[]>> {
+  const out: Record<string, RenaultValue[]> = {};
+  for (const [ecu, reqs] of Object.entries(requests)) {
+    try {
+      out[ecu] = (await call<RenaultReadResult>('renault_read', { car, ecu, requests: reqs, sessions })).values;
+    } catch {
+      out[ecu] = [];
+    }
+  }
+  return out;
 }

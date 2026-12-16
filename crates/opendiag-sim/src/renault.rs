@@ -56,6 +56,12 @@ pub fn answer(
             match req {
                 [0x19, 0x02, mask] => ok(rx, vec![0x59, 0x02, *mask], &[]),
                 [0x21, 0x81] => ok(rx, vec![0x61, 0x81], b"VF1AG000X66000001\x12\x34"),
+                // Crash memory: a medium crash remembered, no violent one.
+                [0x22, 0x34, 0x19] => ok(rx, vec![0x62, 0x34, 0x19], &[0x01]),
+                [0x22, 0x34, 0x1A] => ok(rx, vec![0x62, 0x34, 0x1A], &[0x00]),
+                // Insulation: no fault, 1.5 MOhm (x100 ohm).
+                [0x22, 0x33, 0x0C] => ok(rx, vec![0x62, 0x33, 0x0C], &[0x00]),
+                [0x22, 0x33, 0xEE] => ok(rx, vec![0x62, 0x33, 0xEE], &[0x3A, 0x98]),
                 _ => None,
             }
         }

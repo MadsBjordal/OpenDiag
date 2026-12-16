@@ -3,10 +3,11 @@ import { call, saveFile, textFile } from '../api';
 import { ErrorBox, SimBanner, useAction } from '../components';
 import { type Answer, autoResults, type CarKind, combine, CRITICAL_CAP, itemsFor, score, verdict } from '../buyCheck';
 import { t } from '../i18n';
-import { detectRenault, renaultCars, scanRenault } from '../renaultScan';
+import { crashReadings, crashRequests, summarize } from '../renaultCrash';
+import { detectRenault, readCrashValues, renaultCars, scanRenault } from '../renaultScan';
 import { useApp } from '../state';
-import type { EvBatteryReport, RenaultScan, Report } from '../types';
-import { SessionQuestion, UnitResult } from './Renault';
+import type { EvBatteryReport, RenaultScan, RenaultValue, Report } from '../types';
+import { CrashCard, SessionQuestion, UnitResult } from './Renault';
 
 const KEY = 'opendiag.buy-check';
 
@@ -19,9 +20,11 @@ interface Saved {
   report: Report | null;
   ev: EvBatteryReport | null;
   renault: RenaultScan | null;
+  /** Crash and safety values per unit (Renault). */
+  crash: { car: string; values: Record<string, RenaultValue[]> } | null;
 }
 
-const EMPTY: Saved = { kind: 'any', paperVin: '', advertKm: '', notes: '', manual: {}, report: null, ev: null, renault: null };
+const EMPTY: Saved = { kind: 'any', paperVin: '', advertKm: '', notes: '', manual: {}, report: null, ev: null, renault: null, crash: null };
 
 function loadSaved(): Saved {
   try {
@@ -64,9 +67,19 @@ export default function BuyCheck() {
 
   const km = Number(s.advertKm.replace(/[^\d]/g, ''));
   const items = itemsFor(s.kind);
+  const crash = useMemo(() => (s.crash ? crashReadings(s.crash.car, s.crash.values) : null), [s.crash]);
   const auto = useMemo(
-    () => autoResults({ report: s.report, ev: s.ev, renault: s.renault, adapterVoltage: summary?.adapter_voltage ?? null, paperVin: s.paperVin, advertKm: km > 0 ? km : null }),
-    [s.report, s.ev, s.renault, summary?.adapter_voltage, s.paperVin, km],
+    () =>
+      autoResults({
+        report: s.report,
+        ev: s.ev,
+        renault: s.renault,
+        adapterVoltage: summary?.adapter_voltage ?? null,
+        paperVin: s.paperVin,
+        advertKm: km > 0 ? km : null,
+        crash: crash ? summarize(crash) : null,
+      }),
+    [s.report, s.ev, s.renault, summary?.adapter_voltage, s.paperVin, km, crash],
   );
   const answers = combine(items, auto, s.manual);
   const sc = score(items, answers);
@@ -78,6 +91,7 @@ export default function BuyCheck() {
     let report: Report | null = null;
     let ev: EvBatteryReport | null = null;
     let renault: RenaultScan | null = null;
+    let crashValues: Saved['crash'] = null;
     let kind = s.kind;
     if (summary?.vehicle_connected) {
       setStep(t('Standard scan (fault codes, self-tests, VIN)…'));
@@ -108,10 +122,12 @@ export default function BuyCheck() {
         renault = await scanRenault(car, sessions, (done, total, unit) =>
           setStep(unit ? t('Renault unit {unit} ({n} of {total})…', { unit, n: done + 1, total }) : t('Finishing…')),
         );
+        setStep(t('Crash and safety check…'));
+        crashValues = { car: car.id, values: await readCrashValues(car.id, sessions, crashRequests(car.id)) };
       }
     }
     setReadNotes(notes);
-    setS((o) => ({ ...o, kind, report: report ?? o.report, ev: ev ?? o.ev, renault: renault ?? o.renault }));
+    setS((o) => ({ ...o, kind, report: report ?? o.report, ev: ev ?? o.ev, renault: renault ?? o.renault, crash: crashValues ?? o.crash }));
     setStep(null);
     await refreshSummary();
   });
@@ -129,7 +145,7 @@ export default function BuyCheck() {
       advert_km: km || null,
       notes: s.notes,
       checks: items.map((i) => ({ id: i.id, group: i.group, title: i.title, answer: answers[i.id], from_car: auto[i.id]?.detail ?? null, manual: s.manual[i.id] ?? null })),
-      readings: { report: s.report, ev_battery: s.ev, renault: s.renault },
+      readings: { report: s.report, ev_battery: s.ev, renault: s.renault, crash_and_safety: s.crash },
     };
     setSaved(await saveFile(textFile(`opendiag-buying-check-${stamp}${simulated ? '-SIMULATED' : ''}.json`, JSON.stringify(out, null, 2))));
   });
@@ -298,6 +314,8 @@ export default function BuyCheck() {
           <textarea value={s.notes} onChange={(e) => set({ notes: e.target.value })} />
         </label>
       </div>
+
+      {crash && <CrashCard readings={crash} />}
 
       {s.renault && (
         <details className="card">
