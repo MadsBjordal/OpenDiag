@@ -31,9 +31,10 @@ pub fn answer(
                     ok(rx, vec![0x50, 0x81], &[])
                 }
                 _ if !open => refuse(rx, 0x7F),
+                // Real units answer with their own status mask (0x7B here), not the one asked for.
                 [0x19, 0x02, mask] => ok(
                     rx,
-                    vec![0x59, 0x02, *mask],
+                    vec![0x59, 0x02, *mask & 0x7B],
                     // 9553-44 confirmed and failing now; 95E3-00 only "not complete".
                     &[0x95, 0x53, 0x44, 0x09, 0x95, 0xE3, 0x00, 0x50],
                 ),
@@ -54,7 +55,7 @@ pub fn answer(
         (1, 0x7E4) => {
             let rx = 0x7EC;
             match req {
-                [0x19, 0x02, mask] => ok(rx, vec![0x59, 0x02, *mask], &[]),
+                [0x19, 0x02, mask] => ok(rx, vec![0x59, 0x02, *mask & 0x7B], &[]),
                 [0x21, 0x81] => ok(rx, vec![0x61, 0x81], b"VF1AG000X66000001\x12\x34"),
                 // Crash memory: a medium crash remembered, no violent one.
                 [0x22, 0x34, 0x19] => ok(rx, vec![0x62, 0x34, 0x19], &[0x01]),
@@ -78,7 +79,7 @@ pub fn answer(
                     ok(rx, vec![0x50, 0x01], &[0x00, 0x32, 0x01, 0xF4])
                 }
                 [0x19, 0x02, mask] if open => {
-                    ok(rx, vec![0x59, 0x02, *mask], &[0x05, 0x34, 0x09, 0x08])
+                    ok(rx, vec![0x59, 0x02, *mask & 0x7B], &[0x05, 0x34, 0x09, 0x08])
                 }
                 [0x19, ..] => refuse(rx, 0x7F),
                 [0x22, 0xF1, 0x90] => ok(rx, vec![0x62, 0xF1, 0x90], b"VF1AG000X66000002"),

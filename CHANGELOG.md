@@ -9,7 +9,9 @@ Statuses such as "not hardware-verified" are explained in
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- Renault whole car: fault codes are now read from every unit. Most units answer with their own status mask, and the app took that as no answer, so they showed no fault codes and units such as the airbag looked missing.
 
 ## Test build 26 (2026-12-16)
 

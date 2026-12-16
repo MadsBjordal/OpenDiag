@@ -164,10 +164,15 @@ fn ask(c: &mut Conn, e: &RnEcu, req: &[u8]) -> Answer {
                 .iter()
                 .filter(|m| m.ecu.eq_ignore_ascii_case(&e.rx))
                 .collect();
+            // A fault-code answer (59 02) carries the unit's own status mask in
+            // its third byte, not the one asked for: compare only service and
+            // sub-function there (real Zoe 2026-12-16: most units answered
+            // 59 02 with another mask and looked silent).
+            let n = if req[0] == 0x19 { req.len().min(2) } else { req.len() };
             if let Some(m) = mine.iter().find(|m| {
-                m.data.len() >= req.len()
+                m.data.len() >= n
                     && m.data[0] == req[0].wrapping_add(0x40)
-                    && m.data[1..req.len()] == req[1..]
+                    && m.data[1..n] == req[1..n]
             }) {
                 return Answer::Data(m.data.clone());
             }
@@ -375,6 +380,7 @@ impl Engine {
         // Identification; a unit that answered nothing so far is skipped after
         // its first silent read, so missing units cost little time.
         let mut seen: BTreeMap<String, String> = BTreeMap::new();
+        let mut quiet = 0;
         for req_hex in e.ident_requests() {
             let Some(req) = request_bytes(&req_hex) else {
                 continue;
@@ -390,7 +396,14 @@ impl Engine {
                     }
                 }
                 Answer::Refused(_) => silent = false,
-                Answer::Silent if silent => break,
+                // Some units do not know every identification request: give up
+                // only after two silent ones in a row.
+                Answer::Silent if silent => {
+                    quiet += 1;
+                    if quiet >= 2 {
+                        break;
+                    }
+                }
                 _ => {}
             }
         }
